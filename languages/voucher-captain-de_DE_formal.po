@@ -13412,3 +13412,9 @@ msgstr "Voucher Captain benötigt WooCommerce 11.2.2 oder neuer (installiert: %s
 #: voucher-captain.php:117
 msgid "Until then, gift cards and store credit are refused at checkout, because their balance cannot be deducted."
 msgstr "Bis dahin werden Geschenkkarten und Kundenguthaben an der Kasse abgelehnt, weil ihr Restwert nicht abgebucht werden kann."
+
+msgid "Add-on settings"
+msgstr "Einstellungen der Erweiterungen"
+
+msgid "This setting of an add-on could not be shown."
+msgstr "Diese Einstellung einer Erweiterung konnte nicht angezeigt werden."

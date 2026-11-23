@@ -3727,6 +3727,31 @@ $s10_uninst = (string) file_get_contents( VCAP_PATH . 'uninstall.php' );
 $s10_jobs   = strpos( $s10_uninst, "\tvcap_uninstall_jobs();" );
 check( 'SET-VC-S10: uninstall removes the scheduled jobs on every uninstall, before the "keep data" return', false !== $s10_jobs && $s10_jobs < strpos( $s10_uninst, 'if ( ! $delete_data )' ) && str_contains( $s10_uninst, "as_unschedule_all_actions( 'vcap_daily_maintenance' );" ) );
 check( 'SET-VC-S10: WP-CLI "wp vcap data-removal on" needs --confirm with the word', method_exists( VCAP\CLI\Command::class, 'data_removal' ) && str_contains( (string) ( new ReflectionMethod( VCAP\CLI\Command::class, 'data_removal' ) )->getDocComment(), '@subcommand data-removal' ) );
+// SET-VC-27: settings rows of add-ons (own rendering, own option) instead of WooCommerce fields.
+$s27_rows = static fn( $rows, $section ) => 'delivery' === $section ? array_merge(
+	$rows,
+	array(
+		array( 'id' => 'sms_log_days', 'title' => 'SMS log', 'text' => 'Days to keep', 'link' => 'https://example.test/sms', 'replaces' => 'sms_delivery', 'render' => static function ( $row ) { echo '<input name="captain_addon_settings[voucher][sms_log_days]" value="30">'; } ),
+		array( 'id' => 'no_render', 'title' => 'X' ),
+		array( 'id' => 'bad_link', 'title' => 'Y', 'link' => 'http://plain.test', 'render' => '__return_true' ),
+		array( 'id' => 'other', 'section' => 'codes', 'title' => 'Z', 'render' => '__return_true' ),
+		array( 'id' => 'boom', 'title' => 'Boom', 'render' => static function () { throw new RuntimeException( 'broken' ); } ),
+	)
+) : $rows;
+add_filter( 'vcap_settings_addon_rows', $s27_rows, 10, 2 );
+$s27_fields = VCAP\Admin\AddonRows::append( array( array( 'id' => 'vcap_x', 'type' => 'text' ) ), 'delivery' );
+$s27_lines  = array_values( array_filter( $s27_fields, static fn( $f ) => VCAP\Admin\AddonRows::FIELD_TYPE === ( $f['type'] ?? '' ) ) );
+check( 'SET-VC-27: valid rows of the section become one block "Add-on settings"; rows without render, with a plain-http link or of another section are dropped', array( 'vcap_addon_sms_log_days', 'vcap_addon_boom' ) === array_column( $s27_lines, 'id' ) && 'title' === $s27_fields[1]['type'] && 'sectionend' === end( $s27_fields )['type'] && array( false, false ) === array_column( $s27_lines, 'is_option' ) );
+check( 'SET-VC-27: a row with replaces removes its hint line', ! in_array( 'vcap_hint_sms_delivery', array_column( VCAP\Admin\ProHints::append( $s27_fields, 'delivery' ), 'id' ), true ) && in_array( 'vcap_hint_wallet_passes', array_column( VCAP\Admin\ProHints::append( $s27_fields, 'delivery' ), 'id' ), true ) );
+ob_start();
+VCAP\Admin\AddonRows::render( $s27_lines[0] );
+VCAP\Admin\AddonRows::render( $s27_lines[1] );
+$s27_html = (string) ob_get_clean();
+check( 'SET-VC-27: the row prints title, the add-on\'s own input (own name), text and link; a failing render shows a notice instead of breaking the page', str_contains( $s27_html, 'SMS log' ) && str_contains( $s27_html, 'name="captain_addon_settings[voucher][sms_log_days]"' ) && str_contains( $s27_html, 'Days to keep' ) && str_contains( $s27_html, 'https://example.test/sms' ) && str_contains( $s27_html, 'could not be shown' ) );
+remove_filter( 'vcap_settings_addon_rows', $s27_rows, 10 );
+check( 'SET-VC-27: without rows the section is unchanged', array( array( 'id' => 'vcap_x' ) ) === VCAP\Admin\AddonRows::append( array( array( 'id' => 'vcap_x' ) ), 'delivery' ) );
+$s27_src = (string) file_get_contents( VCAP_PATH . 'src/Settings.php' );
+check( 'SET-VC-27: "vcap_settings_saved" fires after WooCommerce saved the section; rows are appended before the hint lines', (bool) preg_match( "/save_fields\\(.*?do_action\\( 'vcap_settings_saved', \\(string\\) \\\$current_section \\);/s", $s27_src ) && strpos( $s27_src, 'AddonRows::append(' ) < strpos( $s27_src, 'ProHints::append( $fields' ) );
 $e17_main = (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' );
 $e17_apim = (string) file_get_contents( VCAP_PATH . 'API.md' );
 $e17_conn = (string) file_get_contents( VCAP_PATH . 'CONNECTORS.md' );
@@ -5645,9 +5670,9 @@ $pv62_text     = implode( "\n", array_column( $pv62_rows, 2 ) );
 preg_match_all( '/^\| `(vcap_[a-z0-9_]+)` \| 1\.3\.0 \|/m', (string) file_get_contents( VCAP_PATH . 'docs/HOOKS.md' ), $pv62_hooks );
 $pv62_unnamed = array_values( array_filter( $pv62_hooks[1], static fn( string $hook ) => ! str_contains( $pv62_text, '`' . $hook . '`' ) ) );
 check(
-	'PV-P6-2: VCAP_CONTRACT_VERSION is 1.9.0 (VC-13) and the last row of the contract table in CONNECTORS.md; every hook marked 1.3.0 in docs/HOOKS.md is named in a contract row; readme.txt names contract 1.9.0, API.md the settings hooks of contract 1.8.0',
-	'1.9.0' === ( $pv62_const[1] ?? '' ) && $pv62_last === $pv62_const[1] && array() === $pv62_unnamed && count( $pv62_hooks[1] ) > 15
-		&& str_contains( (string) file_get_contents( VCAP_PATH . 'readme.txt' ), 'VCAP_CONTRACT_VERSION 1.9.0' ) && str_contains( (string) file_get_contents( VCAP_PATH . 'API.md' ), "version_compare( VCAP_CONTRACT_VERSION, '1.8.0', '>=' )" ),
+	'PV-P6-2: VCAP_CONTRACT_VERSION is 1.10.0 (SET-VC-27) and the last row of the contract table in CONNECTORS.md; every hook marked 1.3.0 in docs/HOOKS.md is named in a contract row; readme.txt names contract 1.10.0, API.md the settings hooks of contract 1.8.0',
+	'1.10.0' === ( $pv62_const[1] ?? '' ) && $pv62_last === $pv62_const[1] && array() === $pv62_unnamed && count( $pv62_hooks[1] ) > 15
+		&& str_contains( (string) file_get_contents( VCAP_PATH . 'readme.txt' ), 'VCAP_CONTRACT_VERSION 1.10.0' ) && str_contains( (string) file_get_contents( VCAP_PATH . 'API.md' ), "version_compare( VCAP_CONTRACT_VERSION, '1.8.0', '>=' )" ),
 	$pv62_last . ' ' . implode( ', ', $pv62_unnamed )
 );
 
