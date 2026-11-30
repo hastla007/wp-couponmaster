@@ -251,8 +251,8 @@ final class Settings {
 		);
 		/**
 		 * Extra sections of the "Vouchers" settings tab (arg: array of section id => label). Add-ons add their own
-		 * section here and its fields with "vcap_settings_fields" (second argument: the section id); WooCommerce
-		 * saves them. Core sections cannot be renamed or removed.
+		 * section here and its rows with "vcap_settings_addon_rows" (second argument: the section id), saved on
+		 * "vcap_settings_saved". Core sections cannot be renamed or removed.
 		 */
 		$extra = apply_filters( 'vcap_settings_sections', array() );
 		foreach ( is_array( $extra ) ? $extra : array() as $id => $label ) {
@@ -287,6 +287,15 @@ final class Settings {
 		SettingsRegistry::hook_lock_checks(); // SET-VC-34: a locked setting keeps its stored value.
 		\WC_Admin_Settings::save_fields( $this->fields( (string) $current_section ) );
 		update_option( 'vcap_flush_rewrite', 'yes' ); // The My Account tab may have been toggled.
+		/**
+		 * A section of the "Vouchers" settings tab was saved (arg: section id – '' is "General"). Runs after
+		 * WooCommerce saved the core fields; the settings nonce and the capability manage_woocommerce are checked.
+		 * Add-ons save the inputs of their rows ("vcap_settings_addon_rows") into their own option here.
+		 *
+		 * @since 1.3.0 (contract 1.10.0)
+		 * @param string $section Section id.
+		 */
+		do_action( 'vcap_settings_saved', (string) $current_section );
 	}
 
 	private function template_options(): array {
@@ -323,12 +332,15 @@ final class Settings {
 		}
 		/**
 		 * Fields of a section of the "Vouchers" settings tab (args: WooCommerce settings fields, section id – '' is
-		 * "General"). Add-ons add fields to a core section or fill their own section from "vcap_settings_sections".
+		 * "General"). WooCommerce saves every field id as an option of its own; add-ons use "vcap_settings_addon_rows"
+		 * and "vcap_settings_saved" instead and keep their settings in their own option.
 		 */
 		$fields = apply_filters( 'vcap_settings_fields', $fields, $section );
 		// SET-VC-07: hint lines for add-on functions after the add-ons' own fields (a field with 'replaces' removes
 		// its line); text only, see docs/FREE-PREMIUM.md rule 3.
-		return Admin\ProHints::append( is_array( $fields ) ? $fields : array(), $section );
+		// SET-VC-27: settings rows of add-ons (own rendering, saved by the add-on on "vcap_settings_saved").
+		$fields = Admin\AddonRows::append( is_array( $fields ) ? $fields : array(), $section );
+		return Admin\ProHints::append( $fields, $section );
 	}
 
 	/** Section "Delivery & downloads" (and bundled delivery). */

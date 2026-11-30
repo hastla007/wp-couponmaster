@@ -809,6 +809,36 @@ counter columns, payment methods, retention days) and the Form Captain hooks bel
 (`VCAP_CONTRACT_VERSION`, CONNECTORS.md → 6.): an add-on that needs them checks
 `version_compare( VCAP_CONTRACT_VERSION, '1.8.0', '>=' )`.
 
+**Settings of an add-on (contract 1.10.0, SET-VC-27).** `vcap_settings_fields` is the WooCommerce settings API: WooCommerce
+saves every field `id` as an option of its own (no prefix, never read by the add-on, never removed on uninstall). An
+add-on shows its settings as rows instead and saves them into its own option:
+
+```php
+if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSION, '1.10.0', '>=' ) ) {
+    add_filter( 'vcap_settings_addon_rows', function ( array $rows, string $section ) {
+        if ( 'delivery' === $section ) {
+            $rows[] = array(
+                'id'       => 'sms_log_days',
+                'title'    => __( 'SMS log', 'my-addon' ),
+                'text'     => __( 'Days to keep the send log.', 'my-addon' ),
+                'replaces' => 'sms_delivery', // Removes the hint line of config/pro-hints.php.
+                'render'   => function () {
+                    $value = (int) ( get_option( 'my_addon_settings', array() )['sms_log_days'] ?? 180 );
+                    echo '<input type="number" min="1" name="my_addon_settings[sms_log_days]" value="' . esc_attr( $value ) . '">';
+                },
+            );
+        }
+        return $rows;
+    }, 10, 2 );
+    add_action( 'vcap_settings_saved', function ( string $section ) {
+        if ( 'delivery' === $section && isset( $_POST['my_addon_settings'] ) ) { // Nonce and capability are checked.
+            $in = (array) wp_unslash( $_POST['my_addon_settings'] );
+            update_option( 'my_addon_settings', array( 'sms_log_days' => max( 1, absint( $in['sms_log_days'] ?? 180 ) ) ) );
+        }
+    } );
+}
+```
+
 | Hook / function | Type | Arguments | Since | Use |
 |---|---|---|---|---|
 | `vcap_loaded` | action | `VCAP\Plugin` | 1.2.0 | Start of the add-on: the services (`vcap()->api_v1`, `->redemptions`, `->issuer` …) exist. Settings entries registered here (`vcap_settings_registry`) count: the register is cached for the request only from `init` and forgotten right after this action (PV-P6-1). |
@@ -818,8 +848,10 @@ counter columns, payment methods, retention days) and the Form Captain hooks bel
 | `vcap_admin_menu_title` | filter | `string $title` (default "Vouchers") | 1.2.0 | White label: title of the main admin menu. |
 | `vcap_admin_menu_icon` | filter | `string $icon` (default `dashicons-tickets-alt`) | 1.2.0 | White label: icon of the main admin menu, as accepted by `add_menu_page()` (dashicon, image URL or data URI). |
 | `vcap_settings_sections` | filter | `array $sections` (id ⇒ label) | 1.2.0 | Own section of WooCommerce → Settings → Vouchers; core sections cannot be renamed or removed. |
-| `vcap_settings_fields` | filter | `array $fields`, `string $section` | 1.0.0 | Fields of a section (WooCommerce settings API, saved by WooCommerce). An add-on section starts empty. |
-| `vcap_settings_hints` | filter | `array $hints` (each `id`, `section`, `title`, `text`, `link`) | 1.3.0 | Hint lines on add-on functions at the end of a core section (decision S1, docs/FREE-PREMIUM.md rule 3): text only, no form control; list in `config/pro-hints.php` (`white_label`, `sms_delivery`, `wallet_passes`, `bulk_orders`). A field registered through `vcap_settings_fields` with `'replaces' => '<id>'` (string or array) removes its line. |
+| `vcap_settings_fields` | filter | `array $fields`, `string $section` | 1.0.0 | Fields of a section (WooCommerce settings API, saved by WooCommerce). WooCommerce saves every field `id` as an option of its own – meant for the core's own fields, **not for add-ons** (use the two hooks below). An add-on section starts empty. |
+| `vcap_settings_addon_rows` | filter | `array $rows`, `string $section` | 1.3.0 | Settings rows of add-ons (same form as the other Captain cores). Row: `id`, `section` (default: the current one), `title`, `text`, `link` (https only), `render` (callable, gets the row and prints the add-on's own inputs with its own `name` attributes, e.g. `captain_addon_settings[voucher][key]`), `replaces` (hint ids, string or array). The core prints the rows in a block "Add-on settings" and stores nothing for them (`is_option` false); a row without `render`, with a plain-http link or of another section is dropped; a throwing `render` is logged and shows a notice. |
+| `vcap_settings_saved` | action | `string $section` | 1.3.0 | A section of the tab was saved, after WooCommerce stored the core fields – the settings nonce and `manage_woocommerce` are checked. Add-ons read their inputs from `$_POST` here and save them into their own option (register the option with `vcap_settings_registry`, type `map`, for export, change log and WP-CLI). |
+| `vcap_settings_hints` | filter | `array $hints` (each `id`, `section`, `title`, `text`, `link`) | 1.3.0 | Hint lines on add-on functions at the end of a core section (decision S1, docs/FREE-PREMIUM.md rule 3): text only, no form control; list in `config/pro-hints.php` (`white_label`, `sms_delivery`, `wallet_passes`, `bulk_orders`). A row of `vcap_settings_addon_rows` (or a core field) with `'replaces' => '<id>'` (string or array) removes its line. |
 | `vcap_settings_registry` | filter | `array $settings` (option ⇒ `type`, `default`, `min`, `max`, `empty`, `choices`, `section`, `legal`, `export`, `secret`, `fresh`) | 1.3.0 | Settings register (`config/settings.php`, class `VCAP\SettingsRegistry`, SET-VC-01): one entry per option with default, type, bounds, section, legal weight, export and secret flag. Add-ons register their own options here (export without secrets, change log, WP-CLI); core entries cannot be removed. `SettingsRegistry::field( $option, $field )` completes a settings field with id, default and min/max; every number setting is also checked on the server when the tab is saved (out of range → nearest bound, no number → stored value kept). `Settings::defaults()` replaces the constant `Settings::DEFAULTS`, which stays as a deprecated copy of the 1.2.0 defaults (65 options, not maintained). |
 | `vcap_customer_can_resend` | filter | `bool $allowed` (setting `vcap_customer_can_resend`, default yes), `Voucher` | 1.1.0 | SET-VC-18: whether the buyer may resend a delivered voucher from My Account; the filter gets the setting and wins. |
 | `vcap_customer_can_change`, `vcap_recipient_fix_days`, `vcap_recipient_fix_max`, `vcap_topup_min_remaining_days`, `vcap_checkin_undo_minutes`, `vcap_counter_reversal_minutes` | filter | the setting of the same name, `Voucher` | 1.2.0 | SET-VC-18: customer self-service and deadlines are settings (Settings → Vouchers → Delivery & downloads "Customer self-service", Redemption & balance "Top-ups and counter"; defaults as in 1.2.0: yes, 30 days, 2, 30 days, 10 min, 15 min). Each filter gets the setting instead of the fixed value and wins; the floors of 1.2.0 stay (link at least 1 day, at most 2 corrections, windows not below 0). |
