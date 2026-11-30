@@ -64,7 +64,15 @@ version is not greater than the newest existing `vX.Y.Z` tag (shops would not be
    Release smoke (workflow `Release smoke`, run by hand with the tag): installs the draft's ZIP on a throw-away shop
    over the previous published release and checks version, features, no license page and no `Update URI` header
    (`tests/release-smoke.php`). Do not publish anything before it is green.
-6. Publish the GitHub draft and the same ZIP on WordPress.org.
+6. Publish the GitHub draft. Publishing starts the workflow `wordpress.org deploy` (`.github/workflows/wporg-deploy.yml`,
+   A9): it downloads the release's `voucher-captain.zip`, checks it against its `.sha256` and commits exactly that ZIP
+   to the wordpress.org SVN (`bin/wporg-deploy.sh`): trunk becomes the ZIP content (removed files are deleted), trunk
+   is copied to `tags/X.Y.Z`, and `assets/` mirrors `.wordpress-org/` (banners, icons, screenshots) when that folder
+   exists. It refuses a tag that already exists on wordpress.org and a ZIP whose plugin header or `Stable tag` is
+   not the tag's version. Pre-releases are not deployed. Before the plugin is approved on wordpress.org the
+   repository secrets `WPORG_SVN_USERNAME` / `WPORG_SVN_PASSWORD` are not set and the workflow only reports that it
+   was skipped; "Run workflow" with a tag does a dry run (shows the SVN changes, commits nothing) unless "commit" is
+   ticked. CI tests the script with the built ZIP and a fake SVN (`tests/wporg-deploy-test.sh`).
 
 ### Emergency: a release that must not reach (more) shops
 
