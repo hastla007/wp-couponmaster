@@ -6582,6 +6582,253 @@ check(
 		&& array( 'cancelled', 'refunded', 'failed' ) === VCAP\Settings::defaults()['vcap_balance_restore_statuses'] && array_keys( $od8_choices ) === array_keys( (array) $od8_opt ),
 	wp_json_encode( array( $od8_choices, $od8_set, $od8_paid, $od8_def ) )
 );
+// RV group B
+// Voucher numbers (RV-P1-1, RV-P1-5, RV-P5-2, RV-P5-9), legal texts (RV-P1-4, RV-P3-6, RV-P5-2) and the accounting export
+// (RV-P3-1, RV-P3-2, RV-P3-4, RV-P3-5).
+/** Database of the RV-P1-1 checks: counters, voucher numbers, transactions, the uniqueness query and GREATEST(). */
+final class VCAP_RVB_Wpdb {
+	public array $counters = array();
+	public array $numbers  = array();
+	public string $prefix  = 'wp_';
+	public string $options = 'wp_options';
+	public string $last_error = '';
+	public array $log      = array();
+	private int $last_id   = 0;
+	private ?array $snapshot = null;
+	public function prepare( $query, ...$args ) {
+		$args = isset( $args[0] ) && is_array( $args[0] ) ? $args[0] : $args;
+		return vsprintf( str_replace( array( '%d', '%s', '%i' ), array( '%d', "'%s'", '%s' ), $query ), $args );
+	}
+	public function suppress_errors( $s = true ) { return false; }
+	public function query( $q ) {
+		$this->log[] = $q;
+		if ( 'START TRANSACTION' === $q ) {
+			$this->snapshot = $this->counters;
+		} elseif ( 'ROLLBACK' === $q ) {
+			$this->counters = $this->snapshot ?? $this->counters;
+		} elseif ( preg_match( "/^INSERT IGNORE INTO wp_options .* VALUES \('([a-z0-9_]+)', '0', 'off'\)$/", $q, $m ) ) {
+			$this->counters[ $m[1] ] = $this->counters[ $m[1] ] ?? 0;
+		} elseif ( preg_match( "/LAST_INSERT_ID\(CAST\(option_value AS UNSIGNED\) \+ 1\) WHERE option_name = '([a-z0-9_]+)'$/", $q, $m ) ) {
+			if ( ! isset( $this->counters[ $m[1] ] ) ) {
+				return 0;
+			}
+			$this->last_id = ++$this->counters[ $m[1] ];
+		} elseif ( preg_match( "/GREATEST\(CAST\(option_value AS UNSIGNED\), (\d+)\) WHERE option_name = '([a-z0-9_]+)'$/", $q, $m ) ) {
+			$this->counters[ $m[2] ] = max( (int) ( $this->counters[ $m[2] ] ?? 0 ), (int) $m[1] );
+		} elseif ( preg_match( "/^UPDATE wp_vcap_vouchers SET voucher_number = '([^']*)' WHERE id = (\d+) AND voucher_number = ''$/", $q, $m ) ) {
+			if ( '' !== ( $this->numbers[ (int) $m[2] ] ?? '' ) ) {
+				return 0;
+			}
+			$this->numbers[ (int) $m[2] ] = $m[1];
+		}
+		return 1;
+	}
+	public function get_var( $q ) {
+		$this->log[] = $q;
+		if ( 'SELECT LAST_INSERT_ID()' === $q ) {
+			return (string) $this->last_id;
+		}
+		if ( str_starts_with( $q, 'SHOW COLUMNS FROM wp_vcap_vouchers' ) ) {
+			return 'voucher_number';
+		}
+		if ( preg_match( "/^SELECT option_value FROM wp_options WHERE option_name = '([a-z0-9_]+)'$/", $q, $m ) ) {
+			return isset( $this->counters[ $m[1] ] ) ? (string) $this->counters[ $m[1] ] : null;
+		}
+		if ( preg_match( "/^SELECT id FROM wp_vcap_vouchers WHERE voucher_number = '([^']*)' AND id <> (\d+) LIMIT 1$/", $q, $m ) ) {
+			foreach ( $this->numbers as $id => $number ) {
+				if ( $number === $m[1] && $id !== (int) $m[2] ) {
+					return (string) $id;
+				}
+			}
+		}
+		return null;
+	}
+	public function get_row( $q, $o = null ) { return null; }
+	public function get_results( $q, $o = null ) { return array(); }
+	public function get_col( $q, $i = 0 ) { return array(); }
+}
+$rvb_saved_opts    = $GLOBALS['vcap_test_options'];
+$rvb_saved_filters = $GLOBALS['vcap_test_filters'] ?? array();
+$rvb_saved_wpdb    = $GLOBALS['wpdb'] ?? null;
+$rvb_ready_prop    = new ReflectionProperty( VCAP\Install::class, 'voucher_number' );
+$rvb_saved_ready   = $rvb_ready_prop->getValue();
+$rvb_ready_prop->setValue( null, array() );
+$rvb_db          = new VCAP_RVB_Wpdb();
+$GLOBALS['wpdb'] = $rvb_db;
+VCAP\Db::reset();
+VCAP\SettingsRegistry::reset();
+VCAP\SettingsRegistry::reset_flags();
+$GLOBALS['vcap_test_options'] = array( 'vcap_db_version' => '1.9.0', 'vcap_voucher_number_enabled' => 'yes', 'vcap_voucher_number_reset' => 'yearly' );
+$rvb_year = VCAP\VoucherNumber::year_of( null );
+$rvb_make = static function ( int $id ): Voucher {
+	$v             = new Voucher();
+	$v->id         = $id;
+	$v->type       = 'voucher';
+	$v->created_at = gmdate( 'Y-m-d H:i:s' );
+	return $v;
+};
+$rvb_num  = static fn( int $n ): string => sprintf( '%04d-%05d', $rvb_year, $n );
+$rvb_got  = array( VCAP\VoucherNumber::assign( $rvb_make( 1 ) ), VCAP\VoucherNumber::assign( $rvb_make( 2 ) ), VCAP\VoucherNumber::assign( $rvb_make( 3 ) ) );
+// The settings page, an import, WP-CLI or a reset change the option: update_option_/add_option_/delete_option_ fire.
+$GLOBALS['vcap_test_options']['vcap_voucher_number_reset'] = 'never';
+VCAP\VoucherNumber::carry_counter();
+$rvb_got[] = VCAP\VoucherNumber::assign( $rvb_make( 4 ) );
+$rvb_got[] = VCAP\VoucherNumber::assign( $rvb_make( 5 ) );
+unset( $GLOBALS['vcap_test_options']['vcap_voucher_number_reset'] ); // Reset: deleted, the default "yearly" applies.
+VCAP\VoucherNumber::carry_counter();
+$rvb_got[] = VCAP\VoucherNumber::assign( $rvb_make( 6 ) );
+$GLOBALS['vcap_test_filters'] = array();
+VCAP\VoucherNumber::register();
+$rvb_hooks = array_keys( array_filter( $GLOBALS['vcap_test_filters'], static fn( $l ) => array( VCAP\VoucherNumber::class, 'carry_counter' ) === $l[0][0] ) );
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+$rvb_plugin = (string) file_get_contents( VCAP_PATH . 'src/Plugin.php' );
+check(
+	'RV-P1-1: switching "Start again at 1" yearly → never → yearly (page, import, WP-CLI, reset: hooks on add_/update_/delete_option) carries the count over – {year}-{number} never gives a number twice',
+	array( $rvb_num( 1 ), $rvb_num( 2 ), $rvb_num( 3 ), $rvb_num( 4 ), $rvb_num( 5 ), $rvb_num( 6 ) ) === $rvb_got && 6 === count( array_unique( $rvb_db->numbers ) )
+		&& array( 'add_option_vcap_voucher_number_reset', 'update_option_vcap_voucher_number_reset', 'delete_option_vcap_voucher_number_reset' ) === $rvb_hooks
+		&& str_contains( $rvb_plugin, 'VoucherNumber::register();' ),
+	wp_json_encode( array( $rvb_got, $rvb_hooks ) )
+);
+// Without the carry-over (counter changed past the hooks, pattern changed back): a number that exists is skipped.
+$rvb_db->counters = array();
+$GLOBALS['vcap_test_options']['vcap_voucher_number_reset'] = 'never';
+$rvb_skip = VCAP\VoucherNumber::assign( $rvb_make( 7 ) );
+$rvb_seq  = $rvb_db->counters['vcap_voucher_number_seq'] ?? 0;
+add_filter( 'vcap_voucher_number', static fn() => $rvb_num( 1 ) ); // A filter that keeps giving a number in use.
+$rvb_taken = VCAP\VoucherNumber::assign( $rvb_make( 8 ) );
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+check(
+	'RV-P1-1: assign() never stores a number another voucher has – it takes the next counter value (here 7 after six numbers in use); a filter that always returns a taken number gives no number and the counter is rolled back',
+	$rvb_num( 7 ) === $rvb_skip && 7 === $rvb_seq && '' === $rvb_taken && ! isset( $rvb_db->numbers[8] ) && 7 === $rvb_db->counters['vcap_voucher_number_seq']
+		&& count( $rvb_db->numbers ) === count( array_unique( $rvb_db->numbers ) ),
+	wp_json_encode( array( $rvb_skip, $rvb_seq, $rvb_taken, $rvb_db->counters ) )
+);
+$GLOBALS['wpdb'] = $rvb_saved_wpdb;
+VCAP\Db::reset();
+$rvb_ready_prop->setValue( null, $rvb_saved_ready );
+
+// RV-P1-5: DATEV "Belegfeld 2" keeps the end of the voucher number (where the counter is).
+$rvb_jrow  = array( 'created_at' => '2026-11-14 10:00:00', 'code' => 'ABC', 'type' => 'giftcard', 'currency' => 'EUR', 'event' => 'redeemed', 'amount' => 5, 'balance_after' => 10, 'order_id' => 0, 'till' => '', 'receipt' => '', 'note' => '', 'voucher_id' => 0 );
+$rvb_dcfg  = array( 'voucher_number' => true, 'liability' => '3272', 'clearing' => '1360', 'income' => '2700' );
+$rvb_doc2  = array();
+foreach ( array( 'GS-2026-00001', 'GS-2026-00009', '2026-00042' ) as $rvb_n ) {
+	$rvb_doc2[] = VCAP\DatevExport::booking( array( 'voucher_number' => $rvb_n ) + $rvb_jrow, $rvb_dcfg )[11] ?? null;
+}
+check(
+	'RV-P1-5: DATEV "Belegfeld 2" holds the last 12 characters of a longer voucher number (GS-2026-00001 and -00009 stay apart), a short one in full',
+	array( 'S-2026-00001', 'S-2026-00009', '2026-00042' ) === $rvb_doc2,
+	wp_json_encode( $rvb_doc2 )
+);
+
+// RV-P1-4, RV-P5-2: links of "Issuer and legal texts" use the raw value (keeps %xx); refused values mark the field.
+$GLOBALS['vcap_test_options'] = array( 'vcap_voucher_number_pattern' => 'R-{number}' );
+$GLOBALS['vcap_test_filters'] = array();
+VCAP\LegalInfo::register_sanitizers();
+$rvb_url_args = $GLOBALS['vcap_test_filters']['woocommerce_admin_settings_sanitize_option_vcap_terms_url'][0][1] ?? 0;
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+$rvb_field  = array( 'id' => 'vcap_terms_url', 'title' => 'Terms and conditions (link)' );
+$rvb_greek  = VCAP\LegalInfo::sanitize_url_option( 'https://shop.gr//', $rvb_field, 'https://shop.gr/%CF%8C%CF%81%CE%BF%CE%B9/' );
+$rvb_plain  = VCAP\LegalInfo::sanitize_url_option( 'http://shop.test/agb/', $rvb_field );
+$rvb_errors = count( WC_Admin_Settings::$errors );
+$rvb_bad    = VCAP\LegalInfo::sanitize_url_option( 'ftp://x', $rvb_field, 'ftp://x' );
+$rvb_errors = count( WC_Admin_Settings::$errors ) - $rvb_errors;
+$rvb_vn_bad = VCAP\VoucherNumber::sanitize_setting( 'X {number}', array( 'id' => 'vcap_voucher_number_pattern' ) );
+$rvb_vn_pre = VCAP\VoucherNumber::sanitize_setting( 'B&B', array( 'id' => 'vcap_voucher_number_prefix' ) );
+$rvb_flags  = VCAP\SettingsRegistry::flagged();
+check(
+	'RV-P1-4: a link with percent-encoded characters (e.g. Greek letters) is stored as entered – the sanitizer takes WooCommerce\'s raw value (3 arguments), not the text-cleaned one; http:// is kept',
+	'https://shop.gr/%CF%8C%CF%81%CE%BF%CE%B9/' === $rvb_greek && 3 === $rvb_url_args && 'http://shop.test/agb/' === $rvb_plain,
+	wp_json_encode( array( $rvb_greek, $rvb_url_args, $rvb_plain ) )
+);
+check(
+	'RV-P5-2: a refused legal link, voucher number pattern or prefix is reported and its field marked (SettingsRegistry::flag); the link message names "http:// or https://"',
+	null === $rvb_bad && 1 === $rvb_errors && str_contains( $rvb_flags['vcap_terms_url'] ?? '', 'http:// or https://' )
+		&& 'R-{number}' === $rvb_vn_bad && str_contains( $rvb_flags['vcap_voucher_number_pattern'] ?? '', '"X {number}"' )
+		&& '' === $rvb_vn_pre && str_contains( $rvb_flags['vcap_voucher_number_prefix'] ?? '', '"B&B"' ),
+	wp_json_encode( $rvb_flags )
+);
+VCAP\SettingsRegistry::reset_flags();
+
+// RV-P3-6: {terms_url} falls back to the WooCommerce terms page only while it is published.
+$GLOBALS['vcap_test_options']    = array();
+$GLOBALS['vcap_test_terms_page'] = 5; // get_post_status() of the stubs: false (not published).
+$rvb_terms_src = (string) file_get_contents( VCAP_PATH . 'src/LegalInfo.php' );
+check(
+	'RV-P3-6: {terms_url} and the placeholder of the field use the WooCommerce terms page only when it is published (a draft or trashed page gives no link)',
+	'' === VCAP\LegalInfo::terms_url() && '' === VCAP\LegalInfo::terms_page_url()
+		&& str_contains( $rvb_terms_src, "'publish' === get_post_status( \$page )" ) && str_contains( $rvb_terms_src, '$terms   = self::terms_page_url();' )
+);
+$GLOBALS['vcap_test_terms_page'] = 0;
+
+// RV-P3-1: the DATEV block shows automatically only for DATEV numbers, not for the general accounts.
+$GLOBALS['vcap_test_options'] = array( 'woocommerce_default_country' => 'AT', 'vcap_datev_liability_account' => '3500', 'vcap_datev_clearing_account' => '1360', 'vcap_datev_income_account' => '4800', 'vcap_journal_account_columns' => 'yes' );
+$rvb_show = array( VCAP\AccountingExport::show_datev(), array() === VCAP\DatevExport::settings_fields() );
+$GLOBALS['vcap_test_options']['vcap_datev_client'] = '99';
+$rvb_show[] = VCAP\AccountingExport::show_datev();
+check(
+	'RV-P3-1: an AT shop with only the three accounts and the journal columns does not see the DATEV block; a saved DATEV client number shows it',
+	array( false, true, true ) === $rvb_show,
+	wp_json_encode( $rvb_show )
+);
+
+// RV-P3-2: the automatic field separator follows the decimal separator in use (de_DE in the stubs).
+$rvb_csv = array();
+foreach ( array( array( '', '' ), array( '', '.' ), array( '', ',' ), array( ';', '.' ), array( 'tab', ',' ) ) as $rvb_c ) {
+	$GLOBALS['vcap_test_options'] = array( 'vcap_csv_separator' => $rvb_c[0], 'vcap_csv_decimal' => $rvb_c[1] );
+	VCAP\Csv::reset();
+	$rvb_csv[] = implode( '', VCAP\Csv::format() );
+}
+VCAP\Csv::reset();
+check(
+	'RV-P3-2: automatic CSV separator – ";" with a decimal comma, "," with a decimal point, also when the decimal separator is chosen (no "12,50" split by a comma separator); a chosen separator stays',
+	array( ';,', ',.', ';,', ';.', "\t," ) === $rvb_csv,
+	wp_json_encode( $rvb_csv )
+);
+
+// RV-P3-4: the financial year start must be a real MMDD (not 0229), on the page and on import/WP-CLI.
+$GLOBALS['vcap_test_options'] = array( 'vcap_datev_fy_start' => '0229' );
+$rvb_fy_stored = array( VCAP\AccountingExport::fy_start(), VCAP\DatevExport::financial_year_start( '2025-05-01', VCAP\AccountingExport::fy_start() ), VCAP\SettingsTransfer::stored( 'vcap_datev_fy_start' ) );
+$rvb_fy_field  = array( 'id' => 'vcap_datev_fy_start', 'title' => 'Start of the financial year (MMDD)' );
+$rvb_fy_errors = count( WC_Admin_Settings::$errors );
+$rvb_fy_page   = array( VCAP\AccountingExport::sanitize_fy_start( '0229', $rvb_fy_field ), VCAP\AccountingExport::sanitize_fy_start( '1340', $rvb_fy_field ), VCAP\AccountingExport::sanitize_fy_start( ' 0701 ', $rvb_fy_field ), VCAP\AccountingExport::sanitize_fy_start( '', $rvb_fy_field ) );
+$rvb_fy_flag   = VCAP\SettingsRegistry::flagged()['vcap_datev_fy_start'] ?? '';
+VCAP\SettingsRegistry::reset_flags();
+VCAP\AccountingExport::register();
+$rvb_fy_import = array_map( static fn( $v ) => VCAP\SettingsTransfer::validate( 'vcap_datev_fy_start', $v ), array( '0229', 'abc', '1340', '0701', '' ) );
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+check(
+	'RV-P3-4: 29 February and invalid dates are no financial year start – a stored 0229 counts as 0101 (no 20250229 in the DATEV header) and is exported as 0101 (the file can be imported again); the page refuses them with a message at the field and keeps the stored value; import and WP-CLI refuse them (filter vcap_settings_validate_value); valid and empty values pass',
+	array( '0101', '20250101', '0101' ) === $rvb_fy_stored && ! VCAP\AccountingExport::valid_fy_start( '0229' ) && VCAP\AccountingExport::valid_fy_start( '0228' )
+		&& array( null, null, '0701', '' ) === $rvb_fy_page && $rvb_fy_errors + 2 === count( WC_Admin_Settings::$errors ) && str_contains( $rvb_fy_flag, '"1340"' )
+		&& is_wp_error( $rvb_fy_import[0] ) && is_wp_error( $rvb_fy_import[1] ) && is_wp_error( $rvb_fy_import[2] ) && '0701' === $rvb_fy_import[3] && '' === $rvb_fy_import[4]
+		&& str_contains( $rvb_plugin, 'AccountingExport::register();' ),
+	wp_json_encode( array( $rvb_fy_stored, $rvb_fy_page, $rvb_fy_import ) )
+);
+
+// RV-P3-5: the column "Date" of the liability CSV follows the CSV date format like "Issued" and "Expires".
+$rvb_lrow  = array( 'code' => 'ABC', 'type' => 'giftcard', 'currency' => 'EUR', 'issued' => '2026-01-10 10:00:00', 'expires' => '2029-12-31 22:59:59', 'order_id' => 0, 'outstanding' => 12.5, 'decimals' => 2, 'expired' => false, 'sold' => true );
+$GLOBALS['vcap_test_options'] = array( 'vcap_csv_date_format' => 'd.m.Y' );
+$rvb_lline = VCAP\Ledger::liability_line( $rvb_lrow, '2026-11-30' );
+$GLOBALS['vcap_test_options'] = array();
+$rvb_ldef  = VCAP\Ledger::liability_line( $rvb_lrow, '2026-11-30' );
+check(
+	'RV-P3-5: liability CSV – "Date" in the chosen CSV date format (30.11.2026 like "Issued" 10.01.2026 11:00), the default stays 2026-11-30',
+	'30.11.2026' === $rvb_lline[0] && '10.01.2026 11:00' === $rvb_lline[4] && '31.12.2029' === $rvb_lline[5] && '2026-11-30' === $rvb_ldef[0] && '2026-11-30' === VCAP\Csv::day( '2026-11-30' ) && 'x' === VCAP\Csv::day( 'x' ),
+	wp_json_encode( array( $rvb_lline, $rvb_ldef ) )
+);
+
+// RV-P5-9: the voucher number in the overview of the voucher page and in the search label.
+$rvb_admin = (string) file_get_contents( VCAP_PATH . 'src/Admin/VoucherAdmin.php' );
+check(
+	'RV-P5-9: the voucher page shows "Voucher no." in its overview when the voucher has a number; the search field names the voucher number while numbers are given',
+	str_contains( $rvb_admin, "<?php if ( '' !== \$v->voucher_number ) : // RV-P5-9" ) && str_contains( $rvb_admin, "esc_html_e( 'Voucher no.', 'voucher-captain' ); ?></th><td><?php echo esc_html( \$v->voucher_number ); ?>" )
+		&& str_contains( $rvb_admin, "__( 'Search code, voucher no., email, name, order', 'voucher-captain' )" )
+);
+$GLOBALS['vcap_test_options'] = $rvb_saved_opts;
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+VCAP\SettingsRegistry::reset();
+VCAP\SettingsRegistry::reset_flags();
+VCAP\Csv::reset();
 // RV-P2-1: the plugin's own review hold is marked while the status changes, so Settlement::order_status_changed()
 // books nothing back for it even when "On hold" is a book-back status (OD-8); a person's hold is not marked.
 $rh_seen  = array();
@@ -7353,10 +7600,10 @@ $vn_on_csv   = VCAP\Ledger::journal_csv( array( $vn_jrow ) );
 $vn_on_datev = VCAP\DatevExport::booking( $vn_jrow, VCAP\DatevExport::config() );
 $vn_long     = VCAP\DatevExport::booking( array( 'voucher_number' => 'GUTSCHEIN-2026/000042' ) + $vn_jrow, VCAP\DatevExport::config() );
 check(
-	'SET-VC-13: journal and DATEV are unchanged while the numbers are off (14 columns, "Belegfeld 2" empty); switched on the journal has "Voucher no." after "Code" and DATEV "Belegfeld 2" the number (DATEV length 12, cut)',
+	'SET-VC-13: journal and DATEV are unchanged while the numbers are off (14 columns, "Belegfeld 2" empty); switched on the journal has "Voucher no." after "Code" and DATEV "Belegfeld 2" the number (DATEV length 12, its last 12 characters – RV-P1-5)',
 	14 === count( $vn_off_head ) && 14 === count( $vn_off_line ) && ! in_array( 'Voucher no.', $vn_off_head, true ) && null !== $vn_off_datev && '' === $vn_off_datev[11]
 		&& 15 === count( $vn_on_csv[0] ) && 'Voucher no.' === $vn_on_csv[0][2] && 'GS-2026-00042' === $vn_on_csv[1][2]
-		&& null !== $vn_on_datev && 'GS-2026-0004' === $vn_on_datev[11] && 'ABC' === $vn_on_datev[10] && 'GUTSCHEIN-20' === $vn_long[11] && 14 === count( $vn_on_datev ),
+		&& null !== $vn_on_datev && 'S-2026-00042' === $vn_on_datev[11] && 'ABC' === $vn_on_datev[10] && '-2026/000042' === $vn_long[11] && 14 === count( $vn_on_datev ),
 	wp_json_encode( array( $vn_on_csv, $vn_on_datev ) )
 );
 $vn_pv                 = new Voucher();
