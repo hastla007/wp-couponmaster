@@ -463,13 +463,15 @@ if ( is_readable( "$out/p8-qr.png" ) ) {
 			break;
 		}
 	}
-	$p8_grid  = $p8_ref->getQRMatrix()->getMatrix( true );
-	$p8_n     = count( $p8_grid );
-	$p8_img   = imagecreatefrompng( "$out/p8-qr.png" );
-	$p8_px    = 300 / 25.4;
-	$p8_wrong = 0;
-	foreach ( $p8_grid as $p8_y => $p8_row ) {
-		foreach ( $p8_row as $p8_x => $p8_dark ) {
+	// check( x, y ) exists in php-qrcode 5 and 6 (getMatrix( true ) lost its boolean argument in 6).
+	$p8_matrix = $p8_ref->getQRMatrix();
+	$p8_n      = $p8_matrix->getSize();
+	$p8_img    = imagecreatefrompng( "$out/p8-qr.png" );
+	$p8_px     = 300 / 25.4;
+	$p8_wrong  = 0;
+	for ( $p8_y = 0; $p8_y < $p8_n; $p8_y++ ) {
+		for ( $p8_x = 0; $p8_x < $p8_n; $p8_x++ ) {
+			$p8_dark  = $p8_matrix->check( $p8_x, $p8_y );
 			$p8_rgb   = imagecolorat( $p8_img, (int) round( ( 10 + ( $p8_x + 0.5 ) * 60 / $p8_n ) * $p8_px ), (int) round( ( 10 + ( $p8_y + 0.5 ) * 60 / $p8_n ) * $p8_px ) );
 			$p8_lum   = ( ( $p8_rgb >> 16 ) & 255 ) + ( ( $p8_rgb >> 8 ) & 255 ) + ( $p8_rgb & 255 );
 			$p8_wrong += ( $p8_lum < 384 ) !== $p8_dark ? 1 : 0;
