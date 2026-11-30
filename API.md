@@ -670,14 +670,16 @@ works on the settings register (`config/settings.php`, `VCAP\SettingsRegistry`).
   (setting, current value, new value) and applies it after a second click; an automatic backup is taken before.
   Settings missing in the file are left unchanged. A file of an earlier build is read like the settings page reads the
   stored values, with a note in the preview: a country table as old text becomes its readable rows (unreadable lines
-  are left out), an empty number becomes its default, a never-saved validity rule (`''`) is skipped (PV-P1-2).
+  are left out), an empty number becomes its default, a never-saved validity rule (`''`) is skipped (PV-P1-2), and
+  `0` of `vcap_redemption_max_failures` (stored before its lower bound 1, OD-7) becomes `1`. An export carries what the
+  shop runs on: a number stored outside its min/max is exported as the nearest bound (RV-P1-2).
 - **Checks** (`SettingsTransfer::validate( $option, $value )`, also `wp vcap settings set`): `bool` takes yes/no
   (also on/off, 1/0, true/false), `int`/`decimal` a number within min/max (a value outside is refused, not moved to the
   bound as on the settings page), `select` one of its choices, `list` an array or comma-separated text, code prefix,
   suffix and separator the code characters, reminder days are stored normalised, whole numbers as whole numbers
   (`"5.0"` → `"5"`), text with the cleaning of its field (HTML of the default conditions, custom CSS, logo URL; PV-P4-5),
   `vcap_default_expiry_rule` only `statutory` or `days`; the filter
-  `vcap_settings_validate_value` (value or `WP_Error`, option, register entry, raw value as given – the 4th argument since contract 1.8.0) lets add-ons check their own options, also replacing a `WP_Error` of the type check. An add-on's option array takes the register type `map` (keys and nesting kept, text cleaned; `wp vcap settings set <key> '{"…":…}'` takes a JSON object), SET-VC-27.
+  `vcap_settings_validate_value` (value or `WP_Error`, option, register entry, raw value as given – the 4th argument since contract 1.8.0) lets add-ons check their own options, also replacing a `WP_Error` of the type check. An add-on's option array takes the register type `map` (keys and nesting kept, text cleaned; `wp vcap settings set <key> '{"…":…}'` takes a JSON object), SET-VC-27 – register it as `$settings['my_addon_settings'] = array( 'type' => 'map', 'default' => array(), 'section' => 'delivery' );` (a map without a default gets `array()`, and `''`/`null` in a file are read as an empty map, RV-P6-1). A change of a map's keys counts as a change; the order of its keys does not (RV-P1-3).
 - **Reset** (SET-VC-15, PV-P1-3): per section or for all sections. A setting returns to its register `default` – what
   an existing shop runs on while it never saved it –, never to the `fresh` value of a new installation: the option is
   deleted (the autoloaded request settings are stored with their default). `SettingsTransfer::reset_preview( $section )`

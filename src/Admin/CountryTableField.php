@@ -167,7 +167,8 @@ final class CountryTableField {
 	}
 
 	/**
-	 * Renders a table field (both types).
+	 * Renders a table field (both types). RV-P6-4: locked on this site (SET-VC-34, "vcap_locked" of
+	 * SettingsRegistry::field()), the rows are shown with disabled controls, without "Add row", "Remove" and empty row.
 	 *
 	 * @param array<string, mixed> $field Settings field.
 	 */
@@ -184,8 +185,9 @@ final class CountryTableField {
 		if ( $invalid ) {
 			delete_transient( self::REJECTED . $id . '_' . $user );
 		}
-		$title = (string) ( $field['title'] ?? '' );
-		if ( function_exists( 'wp_enqueue_script' ) ) {
+		$title  = (string) ( $field['title'] ?? '' );
+		$locked = ! empty( $field['vcap_locked'] );
+		if ( ! $locked && function_exists( 'wp_enqueue_script' ) ) {
 			wp_enqueue_script( self::SCRIPT, VCAP_URL . 'assets/js/country-table.js', array( 'wp-a11y' ), VCAP_VERSION, true );
 		}
 		$columns = $expiry
@@ -193,8 +195,10 @@ final class CountryTableField {
 			: array( __( 'Country', 'voucher-captain' ), __( 'Language', 'voucher-captain' ), __( 'Conditions', 'voucher-captain' ) );
 
 		echo '<tr class="vcap-country-table-row"><th scope="row" class="titledesc"><span id="' . esc_attr( $id ) . '-label">' . esc_html( $title ) . '</span></th><td class="forminp">';
-		echo '<input type="hidden" name="' . esc_attr( $id ) . '[submitted]" value="1" />';
-		if ( $legacy ) {
+		if ( ! $locked ) {
+			echo '<input type="hidden" name="' . esc_attr( $id ) . '[submitted]" value="1" />';
+		}
+		if ( $legacy && ! $locked ) {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'These lines of the previous text setting could not be converted into rows and are removed when you save. Enter them as rows if they are still needed:', 'voucher-captain' ) . '</p><ul>';
 			foreach ( $legacy as $line ) {
 				echo '<li><code>' . esc_html( $line ) . '</code></li>';
@@ -208,19 +212,27 @@ final class CountryTableField {
 		}
 		echo '<th scope="col"><span class="screen-reader-text">' . esc_html__( 'Actions', 'voucher-captain' ) . '</span></th></tr></thead><tbody>';
 		$index = 0;
-		foreach ( self::without_kept( $rows, $invalid, $expiry ) as $row ) {
-			echo self::row( $id, (string) $index, $row, $expiry ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in row().
-			++$index;
+		if ( $locked ) {
+			foreach ( $rows as $row ) {
+				echo self::row( $id, (string) $index, $row, $expiry, '', true ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in row().
+				++$index;
+			}
+			echo '</tbody></table>';
+		} else {
+			foreach ( self::without_kept( $rows, $invalid, $expiry ) as $row ) {
+				echo self::row( $id, (string) $index, $row, $expiry ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in row().
+				++$index;
+			}
+			foreach ( $invalid as $row ) {
+				echo self::row( $id, (string) $index, $row, $expiry, (string) ( $row['error'] ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in row().
+				++$index;
+			}
+			// One empty row for a new entry (also without JavaScript).
+			echo self::row( $id, (string) $index, array(), $expiry ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in row().
+			echo '</tbody></table>';
+			echo '<template class="vcap-row-template">' . self::row( $id, '__index__', array(), $expiry ) . '</template>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in row().
+			echo '<p><button type="button" class="button vcap-row-add" hidden>' . esc_html__( 'Add row', 'voucher-captain' ) . '</button></p>';
 		}
-		foreach ( $invalid as $row ) {
-			echo self::row( $id, (string) $index, $row, $expiry, (string) ( $row['error'] ?? '' ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in row().
-			++$index;
-		}
-		// One empty row for a new entry (also without JavaScript).
-		echo self::row( $id, (string) $index, array(), $expiry ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in row().
-		echo '</tbody></table>';
-		echo '<template class="vcap-row-template">' . self::row( $id, '__index__', array(), $expiry ) . '</template>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in row().
-		echo '<p><button type="button" class="button vcap-row-add" hidden>' . esc_html__( 'Add row', 'voucher-captain' ) . '</button></p>';
 		$desc = (string) ( $field['desc'] ?? '' );
 		if ( '' !== $desc ) {
 			echo '<p class="description">' . wp_kses_post( $desc ) . '</p>';
@@ -236,34 +248,36 @@ final class CountryTableField {
 	 * @param array<string, mixed> $row    Values.
 	 * @param bool                 $expiry Validity (else conditions).
 	 * @param string               $error  Why the row was not saved ('' = valid).
+	 * @param bool                 $locked RV-P6-4: the setting is locked – controls disabled, no "Remove".
 	 */
-	private static function row( string $id, string $index, array $row, bool $expiry, string $error = '' ): string {
+	private static function row( string $id, string $index, array $row, bool $expiry, string $error = '', bool $locked = false ): string {
 		$number = is_numeric( $index ) ? (string) ( (int) $index + 1 ) : '%d';
 		$base   = $id . '[rows][' . $index . ']';
 		$dom    = $id . '-' . $index;
 		$aria   = '' !== $error ? ' aria-invalid="true" aria-describedby="' . esc_attr( $dom . '-error' ) . '"' : '';
+		$off    = $locked ? ' disabled="disabled"' : '';
 		/* translators: 1: column, e.g. "Country", 2: row number */
 		$pattern = __( '%1$s, row %2$s', 'voucher-captain' );
 		$label   = static fn( string $column, string $for ) => '<label class="screen-reader-text" for="' . esc_attr( $for ) . '" data-label="' . esc_attr( sprintf( $pattern, $column, '%d' ) ) . '">' . esc_html( sprintf( $pattern, $column, $number ) ) . '</label>';
 		$country = strtoupper( (string) ( $row['country'] ?? '' ) );
 		$out     = '<tr' . ( '' !== $error ? ' class="vcap-row-invalid"' : '' ) . '><td>' . $label( __( 'Country', 'voucher-captain' ), $dom . '-country' )
-			. '<select id="' . esc_attr( $dom . '-country' ) . '" name="' . esc_attr( $base . '[country]' ) . '"' . $aria . '>' . self::country_options( $country ) . '</select>';
+			. '<select id="' . esc_attr( $dom . '-country' ) . '" name="' . esc_attr( $base . '[country]' ) . '"' . $aria . $off . '>' . self::country_options( $country ) . '</select>';
 		if ( '' !== $error ) {
 			$out .= '<p class="vcap-row-error" id="' . esc_attr( $dom . '-error' ) . '" style="color:#d63638;">' . esc_html( $error ) . '</p>';
 		}
 		$out .= '</td>';
 		if ( $expiry ) {
 			$years = isset( $row['years'] ) && is_scalar( $row['years'] ) ? (string) $row['years'] : '';
-			$out  .= '<td>' . $label( __( 'Years', 'voucher-captain' ), $dom . '-years' ) . '<input type="number" min="0" max="999" step="1" class="small-text" id="' . esc_attr( $dom . '-years' ) . '" name="' . esc_attr( $base . '[years]' ) . '" value="' . esc_attr( $years ) . '"' . $aria . ' /></td>'
-				. '<td>' . $label( __( 'To the end of the year', 'voucher-captain' ), $dom . '-end' ) . '<input type="checkbox" value="1" id="' . esc_attr( $dom . '-end' ) . '" name="' . esc_attr( $base . '[end_of_year]' ) . '"' . ( ! empty( $row['end_of_year'] ) ? ' checked="checked"' : '' ) . ' /></td>'
-				. '<td>' . $label( __( 'Source / note', 'voucher-captain' ), $dom . '-note' ) . '<input type="text" class="regular-text" maxlength="' . esc_attr( (string) Markets::NOTE_MAX ) . '" id="' . esc_attr( $dom . '-note' ) . '" name="' . esc_attr( $base . '[note]' ) . '" value="' . esc_attr( (string) ( $row['note'] ?? '' ) ) . '" /></td>';
+			$out  .= '<td>' . $label( __( 'Years', 'voucher-captain' ), $dom . '-years' ) . '<input type="number" min="0" max="999" step="1" class="small-text" id="' . esc_attr( $dom . '-years' ) . '" name="' . esc_attr( $base . '[years]' ) . '" value="' . esc_attr( $years ) . '"' . $aria . $off . ' /></td>'
+				. '<td>' . $label( __( 'To the end of the year', 'voucher-captain' ), $dom . '-end' ) . '<input type="checkbox" value="1" id="' . esc_attr( $dom . '-end' ) . '" name="' . esc_attr( $base . '[end_of_year]' ) . '"' . ( ! empty( $row['end_of_year'] ) ? ' checked="checked"' : '' ) . $off . ' /></td>'
+				. '<td>' . $label( __( 'Source / note', 'voucher-captain' ), $dom . '-note' ) . '<input type="text" class="regular-text" maxlength="' . esc_attr( (string) Markets::NOTE_MAX ) . '" id="' . esc_attr( $dom . '-note' ) . '" name="' . esc_attr( $base . '[note]' ) . '" value="' . esc_attr( (string) ( $row['note'] ?? '' ) ) . '"' . $off . ' /></td>';
 		} else {
-			$out .= '<td>' . $label( __( 'Language', 'voucher-captain' ), $dom . '-language' ) . '<select id="' . esc_attr( $dom . '-language' ) . '" name="' . esc_attr( $base . '[language]' ) . '">' . self::language_options( (string) ( $row['language'] ?? '' ) ) . '</select></td>'
-				. '<td>' . $label( __( 'Conditions', 'voucher-captain' ), $dom . '-text' ) . '<textarea rows="3" class="large-text" id="' . esc_attr( $dom . '-text' ) . '" name="' . esc_attr( $base . '[text]' ) . '"' . $aria . '>' . esc_textarea( (string) ( $row['text'] ?? '' ) ) . '</textarea></td>';
+			$out .= '<td>' . $label( __( 'Language', 'voucher-captain' ), $dom . '-language' ) . '<select id="' . esc_attr( $dom . '-language' ) . '" name="' . esc_attr( $base . '[language]' ) . '"' . $off . '>' . self::language_options( (string) ( $row['language'] ?? '' ) ) . '</select></td>'
+				. '<td>' . $label( __( 'Conditions', 'voucher-captain' ), $dom . '-text' ) . '<textarea rows="3" class="large-text" id="' . esc_attr( $dom . '-text' ) . '" name="' . esc_attr( $base . '[text]' ) . '"' . $aria . $off . '>' . esc_textarea( (string) ( $row['text'] ?? '' ) ) . '</textarea></td>';
 		}
 		/* translators: %s: row number */
 		$which = __( 'row %s', 'voucher-captain' );
-		$out  .= '<td><button type="button" class="button-link vcap-row-remove" hidden>' . esc_html__( 'Remove', 'voucher-captain' ) . ' <span class="screen-reader-text" data-label="' . esc_attr( sprintf( $which, '%d' ) ) . '">' . esc_html( sprintf( $which, $number ) ) . '</span></button></td></tr>';
+		$out  .= $locked ? '<td></td></tr>' : '<td><button type="button" class="button-link vcap-row-remove" hidden>' . esc_html__( 'Remove', 'voucher-captain' ) . ' <span class="screen-reader-text" data-label="' . esc_attr( sprintf( $which, '%d' ) ) . '">' . esc_html( sprintf( $which, $number ) ) . '</span></button></td></tr>';
 		return $out;
 	}
 

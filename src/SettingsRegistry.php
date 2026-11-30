@@ -160,6 +160,9 @@ final class SettingsRegistry {
 	private static function normalise( array $entry ): array {
 		$entry            = $entry + self::BASE;
 		$entry['type']    = in_array( $entry['type'], self::TYPES, true ) ? $entry['type'] : 'string';
+		if ( 'map' === $entry['type'] && ! is_array( $entry['default'] ) ) {
+			$entry['default'] = array(); // RV-P6-1: a map registered without a default is an empty map, not ''.
+		}
 		$entry['min']     = is_numeric( $entry['min'] ) ? $entry['min'] : null;
 		$entry['max']     = is_numeric( $entry['max'] ) ? $entry['max'] : null;
 		$entry['empty']   = (bool) $entry['empty'];
@@ -344,8 +347,27 @@ final class SettingsRegistry {
 		return array_values( array_filter( array_map( 'strval', $keys ), array( self::class, 'locked' ) ) );
 	}
 
-	/** SET-VC-34: why a locked setting was not changed (names the option). */
+	/** @var bool RV-P5-8: whether locked_message() is looking up the field titles right now (no recursion). */
+	private static bool $titling = false;
+
+	/**
+	 * SET-VC-34: why a locked setting was not changed. RV-P5-8: names the field title of the settings page, the option
+	 * name in brackets; a setting without a field (or while the titles are being built) is named by its option name.
+	 */
 	public static function locked_message( string $key ): string {
+		$title = '';
+		if ( ! self::$titling ) {
+			self::$titling = true;
+			try {
+				$title = Admin\SettingsTools::labels()[ $key ] ?? '';
+			} finally {
+				self::$titling = false;
+			}
+		}
+		if ( '' !== $title ) {
+			/* translators: 1: field title, 2: option name */
+			return sprintf( __( '%1$s (%2$s) is set by the network administrator and cannot be changed on this site.', 'voucher-captain' ), $title, $key );
+		}
 		/* translators: %s: option name */
 		return sprintf( __( '%s is set by the network administrator and cannot be changed on this site.', 'voucher-captain' ), $key );
 	}

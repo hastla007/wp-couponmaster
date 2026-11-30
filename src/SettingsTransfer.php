@@ -41,6 +41,12 @@ final class SettingsTransfer {
 	/** Default validity rule: unsaved, ProductConfig::default_expiry_rule() decides (PV-P1-1). */
 	private const EXPIRY_RULE = 'vcap_default_expiry_rule';
 
+	/**
+	 * RV-P1-2: number settings whose lower bound was raised after an export could hold a smaller value (OD-7:
+	 * vcap_redemption_max_failures at least 1, a stored 0 reads as 1). An older file is read with the bound.
+	 */
+	private const RAISED_FLOORS = array( 'vcap_redemption_max_failures' );
+
 	/** Largest file accepted for an import, in bytes (technical limit). */
 	public const MAX_BYTES = 1048576;
 
@@ -65,7 +71,8 @@ final class SettingsTransfer {
 	 * export carries what the shop saved, not what a filter of this site makes of it. Normalised to what the shop
 	 * runs on (PV-P1-1, PV-P1-2): the default validity rule while it was never saved is the rule that applies
 	 * (ProductConfig::default_expiry_rule()), the country tables of a value from before 1.3.0 are their readable rows,
-	 * and an empty number field that may not be empty is its default.
+	 * an empty number field that may not be empty is its default, and a number outside min/max is the nearest bound
+	 * (RV-P1-2).
 	 *
 	 * @return mixed
 	 */
@@ -103,6 +110,14 @@ final class SettingsTransfer {
 		}
 		if ( in_array( $entry['type'], array( 'int', 'decimal' ), true ) && ! $entry['empty'] && ( null === $value || ( is_string( $value ) && '' === trim( $value ) ) ) ) {
 			return $entry['default'];
+		}
+		if ( in_array( $entry['type'], array( 'int', 'decimal' ), true ) && is_scalar( $value ) && is_numeric( trim( (string) $value ) ) ) {
+			// RV-P1-2: a number stored outside min/max (e.g. 0 of vcap_redemption_max_failures from before OD-7) is the
+			// bound the shop runs on (SettingsRegistry::bounded_int()) – an export of it can be imported again.
+			$fixed = SettingsRegistry::sanitize( $value, $key );
+			if ( null !== $fixed && (float) $fixed !== (float) trim( (string) $value ) ) {
+				return $fixed;
+			}
 		}
 		return $value;
 	}
@@ -245,6 +260,12 @@ final class SettingsTransfer {
 			$warnings[] = sprintf( __( '%1$s is empty in the file and is read as its default %2$s.', 'voucher-captain' ), $key, self::display( $entry['default'] ) );
 			return $entry['default'];
 		}
+		if ( in_array( $key, self::RAISED_FLOORS, true ) && is_scalar( $value ) && is_numeric( trim( (string) $value ) ) && null !== $entry['min'] && (float) $value < (float) $entry['min'] ) {
+			// RV-P1-2: a value an older export (or backup) could hold before the lower bound was raised.
+			/* translators: 1: option name, 2: value in the file, 3: smallest allowed value */
+			$warnings[] = sprintf( __( '%1$s is %2$s in the file and is read as %3$s, the smallest value this version allows.', 'voucher-captain' ), $key, self::display( $value ), (string) $entry['min'] );
+			return (string) $entry['min'];
+		}
 		return $value;
 	}
 
@@ -354,6 +375,9 @@ final class SettingsTransfer {
 				if ( is_string( $value ) && str_starts_with( ltrim( $value ), '{' ) ) {
 					$value = json_decode( $value, true );
 				}
+				if ( null === $value || ( is_string( $value ) && '' === trim( $value ) ) ) {
+					return array(); // RV-P6-1: '' or null (e.g. an export of a map registered without a default) = empty.
+				}
 				return is_array( $value ) ? self::clean_map( $value ) : $invalid( __( 'a set of named values', 'voucher-captain' ) );
 			case 'post':
 				if ( ! is_scalar( $value ) || ! preg_match( '/^\d+$/', trim( (string) $value ) ) ) {
@@ -379,6 +403,10 @@ final class SettingsTransfer {
 		$text = sanitize_text_field( (string) $value );
 		if ( in_array( $key, array( 'vcap_code_prefix', 'vcap_code_suffix', 'vcap_code_separator' ), true ) && '' !== $text && ! CodeGenerator::valid_affix( $text, 'vcap_code_separator' === $key ) ) {
 			return $invalid( __( 'letters, digits, dot, hyphen and underscore (up to 20 characters, separator up to 3)', 'voucher-captain' ) );
+		}
+		if ( in_array( $key, array( 'vcap_bonus_code_prefix', 'vcap_referral_code_prefix' ), true ) && '' !== $text && ! CodeGenerator::valid_affix( $text ) ) {
+			// RV-P1-6: the prefixes of bonus and referral codes like the settings page (Settings::sanitize_affix()).
+			return $invalid( __( 'letters, digits, dot, hyphen and underscore (up to 20 characters)', 'voucher-captain' ) );
 		}
 		if ( VoucherNumber::OPTION_PATTERN === $key && ! VoucherNumber::valid_pattern( $text ) ) {
 			return $invalid( __( 'a pattern with {number} (also {year}, {prefix}, letters, digits and . _ - / #, up to 40 characters)', 'voucher-captain' ) ); // SET-VC-13.
@@ -457,11 +485,29 @@ final class SettingsTransfer {
 		return 'int' === $entry['type'] ? (string) (int) round( (float) $text ) : $text;
 	}
 
-	/** Whether two stored values are the same setting (WooCommerce stores numbers as text: 365 equals "365"). */
+	/**
+	 * Whether two stored values are the same setting (WooCommerce stores numbers as text: 365 equals "365"). RV-P1-3: an
+	 * array with named keys (type "map") is compared key by key – a changed key is a change, the order of the keys is not.
+	 *
+	 * @param mixed $a Value.
+	 * @param mixed $b Value.
+	 */
 	public static function same( $a, $b ): bool {
 		if ( is_array( $a ) || is_array( $b ) ) {
 			if ( ! is_array( $a ) || ! is_array( $b ) ) {
 				return false;
+			}
+			$named = static fn( array $list ) => array() !== array_filter( array_keys( $list ), 'is_string' );
+			if ( $named( $a ) || $named( $b ) ) {
+				if ( count( $a ) !== count( $b ) || array() !== array_diff_key( $a, $b ) ) {
+					return false;
+				}
+				foreach ( $a as $k => $item ) {
+					if ( ! self::same( $item, $b[ $k ] ) ) {
+						return false;
+					}
+				}
+				return true;
 			}
 			$nested = static fn( array $list ) => array() !== array_filter( $list, 'is_array' );
 			if ( $nested( $a ) || $nested( $b ) ) {
@@ -719,7 +765,14 @@ final class SettingsTransfer {
 	 * @param mixed $value Value.
 	 */
 	public static function display( $value, int $max = 120 ): string {
-		if ( is_array( $value ) ) {
+		if ( is_array( $value ) && array() !== array_filter( array_keys( $value ), 'is_string' ) ) {
+			// RV-P1-3: a map shows its keys ("brand: Acme, color: #fff"; nested values in brackets).
+			$parts = array();
+			foreach ( $value as $k => $item ) {
+				$parts[] = $k . ': ' . ( is_array( $item ) ? '(' . self::display( $item, PHP_INT_MAX ) . ')' : self::display( $item, PHP_INT_MAX ) );
+			}
+			$value = implode( ', ', $parts );
+		} elseif ( is_array( $value ) ) {
 			// SET-VC-04: a table row shows its values ("DE 3 1 note; AT 30").
 			$value = implode( is_array( reset( $value ) ) ? '; ' : ', ', array_map( static fn( $item ) => is_scalar( $item ) ? (string) $item : ( is_array( $item ) ? implode( ' ', array_filter( array_map( static fn( $cell ) => is_scalar( $cell ) && ! is_bool( $cell ) ? (string) $cell : ( true === $cell ? '✓' : '' ), $item ), 'strlen' ) ) : '…' ), $value ) );
 		} elseif ( is_bool( $value ) ) {

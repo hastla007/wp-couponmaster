@@ -279,7 +279,8 @@ final class CounterLocations {
 	}
 
 	/**
-	 * The table: one row per till, plus empty rows for new ones.
+	 * The table: one row per till, plus empty rows for new ones. RV-P6-4: locked on this site (SET-VC-34,
+	 * SettingsRegistry::field() sets "vcap_locked"), every control is disabled and no empty rows are added.
 	 *
 	 * @param array<string, mixed> $field Field.
 	 */
@@ -288,11 +289,13 @@ final class CounterLocations {
 		$columns = self::columns();
 		$rows    = self::rows();
 		$id      = (string) ( $field['id'] ?? Counter::LOCATIONS );
+		$locked  = ! empty( $field['vcap_locked'] );
+		$off     = $locked ? ' disabled' : '';
 		$blank   = array();
 		foreach ( $columns as $column_id => $column ) {
 			$blank[ $column_id ] = 'key' === $column_id ? '' : $column['default'];
 		}
-		for ( $i = 0; $i < self::BLANK_ROWS; $i++ ) {
+		for ( $i = 0; ! $locked && $i < self::BLANK_ROWS; $i++ ) {
 			$rows[] = $blank;
 		}
 		echo '<tr valign="top"><th scope="row" class="titledesc">' . esc_html( (string) ( $field['title'] ?? '' ) ) . '</th><td class="forminp">';
@@ -310,16 +313,16 @@ final class CounterLocations {
 				$aria = sprintf( __( '%1$s, row %2$d', 'voucher-captain' ), $column['label'], $index + 1 );
 				echo '<td>';
 				if ( 'checkbox' === $column['type'] ) {
-					echo '<input type="checkbox" name="' . esc_attr( $name ) . '" value="yes" aria-label="' . esc_attr( $aria ) . '"' . ( 'yes' === $value ? ' checked' : '' ) . '>';
+					echo '<input type="checkbox" name="' . esc_attr( $name ) . '" value="yes" aria-label="' . esc_attr( $aria ) . '"' . ( 'yes' === $value ? ' checked' : '' ) . $off . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $off is a fixed attribute.
 				} elseif ( 'select' === $column['type'] ) {
-					echo '<select name="' . esc_attr( $name ) . '" aria-label="' . esc_attr( $aria ) . '">';
+					echo '<select name="' . esc_attr( $name ) . '" aria-label="' . esc_attr( $aria ) . '"' . $off . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $off is a fixed attribute.
 					foreach ( $column['options'] as $option => $label ) {
 						echo '<option value="' . esc_attr( (string) $option ) . '"' . ( (string) $option === $value ? ' selected' : '' ) . '>' . esc_html( $label ) . '</option>';
 					}
 					echo '</select>';
 				} else {
 					$size = 'key' === $column_id ? ' maxlength="' . self::KEY_LENGTH . '"' : ( 'name' === $column_id ? ' maxlength="100"' : '' );
-					echo '<input type="text" class="regular-text" style="width:100%" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" aria-label="' . esc_attr( $aria ) . '"' . $size . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $size is a fixed attribute.
+					echo '<input type="text" class="regular-text" style="width:100%" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" aria-label="' . esc_attr( $aria ) . '"' . $size . $off . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $size and $off are fixed attributes.
 				}
 				echo '</td>';
 			}

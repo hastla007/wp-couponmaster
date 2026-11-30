@@ -6582,6 +6582,229 @@ check(
 		&& array( 'cancelled', 'refunded', 'failed' ) === VCAP\Settings::defaults()['vcap_balance_restore_statuses'] && array_keys( $od8_choices ) === array_keys( (array) $od8_opt ),
 	wp_json_encode( array( $od8_choices, $od8_set, $od8_paid, $od8_def ) )
 );
+// RV group A
+// Settings, import/export, locks and texts of the settings page (review findings of the final review phase).
+$rva_saved_opts    = $GLOBALS['vcap_test_options'];
+$rva_saved_filters = $GLOBALS['vcap_test_filters'];
+VCAP\SettingsRegistry::reset();
+VCAP\SettingsRegistry::reset_flags();
+// RV-P1-2: a stored 0 of vcap_redemption_max_failures (before OD-7) is exported as 1 and the export can be imported.
+$GLOBALS['vcap_test_options'] = array( 'vcap_redemption_max_failures' => '0' );
+$rva_p12_export = VCAP\SettingsTransfer::export();
+$rva_p12_parse  = VCAP\SettingsTransfer::parse( VCAP\SettingsTransfer::export_json() );
+$rva_p12_old    = VCAP\SettingsTransfer::parse( (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'vcap_redemption_max_failures' => 0 ) ) ) );
+$rva_p12_ttl    = VCAP\SettingsTransfer::parse( (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'vcap_redemption_ttl' => '0' ) ) ) );
+check(
+	'RV-P1-2: a stored 0 of vcap_redemption_max_failures is exported as 1 (what the shop runs on), the export (also a backup) is imported again; an older file with 0 is read as 1 with a warning; other values outside the bounds are still refused',
+	'1' === $rva_p12_export['settings']['vcap_redemption_max_failures'] && is_array( $rva_p12_parse ) && '1' === ( $rva_p12_parse['settings']['vcap_redemption_max_failures'] ?? null )
+		&& is_array( $rva_p12_old ) && '1' === $rva_p12_old['settings']['vcap_redemption_max_failures'] && 1 === count( array_filter( $rva_p12_old['warnings'], static fn( $w ) => str_contains( $w, 'vcap_redemption_max_failures is 0 in the file and is read as 1' ) ) )
+		&& is_wp_error( $rva_p12_ttl ) && 1 === VCAP\SettingsRegistry::bounded_int( 'vcap_redemption_max_failures' ),
+	wp_json_encode( array( $rva_p12_export['settings']['vcap_redemption_max_failures'], is_wp_error( $rva_p12_parse ) ? $rva_p12_parse->get_error_message() : 'ok', $rva_p12_old ) )
+);
+// RV-P1-3 / RV-P6-1: an add-on's option of type "map" (with and without a default).
+$GLOBALS['vcap_test_filters']['vcap_settings_registry'] = array(
+	array(
+		static function ( $s ) {
+			$s['rva_map']       = array( 'type' => 'map', 'default' => array(), 'section' => 'delivery' );
+			$s['rva_map_nodef'] = array( 'type' => 'map', 'section' => 'delivery' );
+			return $s;
+		},
+		1,
+	),
+);
+VCAP\SettingsRegistry::reset();
+$GLOBALS['vcap_test_options'] = array( 'rva_map' => array( 'brand' => 'Acme', 'color' => '#fff' ) );
+$rva_p13_swap    = VCAP\SettingsTransfer::diff( array( 'rva_map' => VCAP\SettingsTransfer::validate( 'rva_map', '{"brand":"#fff","color":"Acme"}' ) ) );
+$rva_p13_order   = VCAP\SettingsTransfer::diff( array( 'rva_map' => array( 'color' => '#fff', 'brand' => 'Acme' ) ) );
+$rva_p13_renamed = VCAP\SettingsTransfer::apply( array( 'rva_map' => VCAP\SettingsTransfer::validate( 'rva_map', array( 'logo' => 'Acme', 'title' => '#fff' ) ) ), VCAP\SettingsLog::VIA_CLI );
+check(
+	'RV-P1-3: type map – a change of the keys only (values swapped or keys renamed) is a change (diff, apply); the order of the keys is none; lists and tables compare as before; display() shows "key: value"',
+	isset( $rva_p13_swap['rva_map'] ) && array() === $rva_p13_order && array( 'rva_map' ) === $rva_p13_renamed && array( 'logo' => 'Acme', 'title' => '#fff' ) === get_option( 'rva_map' )
+		&& ! VCAP\SettingsTransfer::same( array( 'a' => 1 ), array( 'b' => 1 ) ) && ! VCAP\SettingsTransfer::same( array( 'a' => array( 'x' => 1 ) ), array( 'a' => array( 'y' => 1 ) ) ) && VCAP\SettingsTransfer::same( array( 'a' => 365 ), array( 'a' => '365' ) )
+		&& VCAP\SettingsTransfer::same( array( 'x', 'y' ), array( 'x', 'y' ) ) && ! VCAP\SettingsTransfer::same( array( 'x', 'y' ), array( 'y', 'x' ) ) && ! VCAP\SettingsTransfer::same( array( 'x' ), array( 'k' => 'x' ) )
+		&& 'brand: Acme, color: #fff' === VCAP\SettingsTransfer::display( array( 'brand' => 'Acme', 'color' => '#fff' ) ) && 'sms: (on: yes, days: 30)' === VCAP\SettingsTransfer::display( array( 'sms' => array( 'on' => true, 'days' => 30 ) ) )
+		&& 'a, b' === VCAP\SettingsTransfer::display( array( 'a', 'b' ) ) && 'DE 3 ✓; AT 30' === VCAP\SettingsTransfer::display( array( array( 'country' => 'DE', 'years' => 3, 'end_of_year' => true ), array( 'country' => 'AT', 'years' => 30, 'end_of_year' => false ) ) ),
+	wp_json_encode( array( $rva_p13_swap, $rva_p13_order, $rva_p13_renamed ) )
+);
+$GLOBALS['vcap_test_options'] = array();
+$rva_p61_export = VCAP\SettingsTransfer::export();
+$rva_p61_parse  = VCAP\SettingsTransfer::parse( VCAP\SettingsTransfer::export_json() );
+$rva_p61_api    = (string) file_get_contents( VCAP_PATH . 'API.md' );
+check(
+	'RV-P6-1: a map registered without a default has the default array() (export {} / []), its export is imported again; validate() reads "" and null as an empty map; API.md shows the registration with \'default\' => array()',
+	array() === VCAP\SettingsRegistry::default( 'rva_map_nodef' ) && array() === $rva_p61_export['settings']['rva_map_nodef'] && is_array( $rva_p61_parse ) && array() === $rva_p61_parse['settings']['rva_map_nodef']
+		&& array() === VCAP\SettingsTransfer::validate( 'rva_map_nodef', '' ) && array() === VCAP\SettingsTransfer::validate( 'rva_map', null ) && is_wp_error( VCAP\SettingsTransfer::validate( 'rva_map', 'text' ) )
+		&& str_contains( $rva_p61_api, "'type' => 'map', 'default' => array()" ),
+	is_wp_error( $rva_p61_parse ) ? $rva_p61_parse->get_error_message() : wp_json_encode( $rva_p61_export['settings']['rva_map_nodef'] ?? 'missing' )
+);
+unset( $GLOBALS['vcap_test_filters']['vcap_settings_registry'] );
+VCAP\SettingsRegistry::reset();
+// RV-P1-6: the prefixes of bonus and referral codes are checked on import, WP-CLI and country profiles like on the page.
+$rva_p16_bad  = VCAP\SettingsTransfer::validate( 'vcap_bonus_code_prefix', 'B&B' );
+$rva_p16_long = VCAP\SettingsTransfer::validate( 'vcap_referral_code_prefix', str_repeat( 'F', 21 ) );
+$rva_p16_file = VCAP\SettingsTransfer::parse( (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'vcap_referral_code_prefix' => 'FREUND ÄÖ' ) ) ) );
+check(
+	'RV-P1-6: vcap_bonus_code_prefix / vcap_referral_code_prefix – "B&B", umlauts or more than 20 characters are refused (no "separator" in the message), "FRIEND-" and "" are kept',
+	is_wp_error( $rva_p16_bad ) && ! str_contains( $rva_p16_bad->get_error_message(), 'separator' ) && str_contains( $rva_p16_bad->get_error_message(), 'up to 20 characters' ) && is_wp_error( $rva_p16_long ) && is_wp_error( $rva_p16_file )
+		&& 'FRIEND-' === VCAP\SettingsTransfer::validate( 'vcap_referral_code_prefix', 'FRIEND-' ) && '' === VCAP\SettingsTransfer::validate( 'vcap_bonus_code_prefix', '' ),
+	is_wp_error( $rva_p16_bad ) ? $rva_p16_bad->get_error_message() : wp_json_encode( $rva_p16_bad )
+);
+// RV-P5-2 (Settings.php part): the page check of the prefixes marks the field; only the code separator is named.
+$GLOBALS['vcap_test_options'] = array( 'vcap_bonus_code_prefix' => 'BONUS' );
+WC_Admin_Settings::$errors = array();
+$rva_p52_kept = ( new VCAP\Settings() )->sanitize_affix( 'B&B', array( 'id' => 'vcap_bonus_code_prefix', 'title' => 'Prefix of bonus codes' ) );
+( new VCAP\Settings() )->sanitize_affix( '----', array( 'id' => 'vcap_code_separator', 'title' => 'Separator' ) );
+$rva_p52_flags = VCAP\SettingsRegistry::flagged();
+$rva_p52_field = VCAP\SettingsRegistry::field( 'vcap_bonus_code_prefix', array( 'title' => 'Prefix of bonus codes', 'type' => 'text' ) );
+check(
+	'RV-P5-2: a refused prefix of bonus/referral codes keeps the stored value, flags the field (aria-invalid, message below it) and its message names no separator; the separator message still does',
+	'BONUS' === $rva_p52_kept && isset( $rva_p52_flags['vcap_bonus_code_prefix'] ) && ! str_contains( $rva_p52_flags['vcap_bonus_code_prefix'], 'separator' ) && str_contains( $rva_p52_flags['vcap_bonus_code_prefix'], 'Prefix of bonus codes "B&B" was not saved' )
+		&& str_contains( $rva_p52_flags['vcap_code_separator'] ?? '', 'separator up to 3' ) && 'true' === ( $rva_p52_field['custom_attributes']['aria-invalid'] ?? '' ) && 2 === count( WC_Admin_Settings::$errors ),
+	wp_json_encode( array( $rva_p52_flags, WC_Admin_Settings::$errors ) )
+);
+VCAP\SettingsRegistry::reset_flags();
+WC_Admin_Settings::$errors = array();
+// RV-P6-2, RV-P6-3, RV-P6-4, RV-P5-8: a site where the network administrator locked settings (SET-VC-34).
+$rva_locked = array( 'vcap_delete_on_uninstall', 'vcap_default_expiry_rule', 'vcap_redeem_page_id', 'vcap_code_length', VCAP\Counter::LOCATIONS, VCAP\Markets::EXPIRY_OPTION, VCAP\Markets::TERMS_OPTION );
+$GLOBALS['vcap_test_filters']['vcap_setting_locked'] = array( array( static fn( $locked, $option ) => in_array( $option, $GLOBALS['rva_locked_now'] ?? array(), true ) ? true : $locked, 2 ) );
+$GLOBALS['rva_locked_now']    = $rva_locked;
+$GLOBALS['vcap_test_options'] = array( 'vcap_delete_on_uninstall' => 'no' );
+$rva_cli = static function ( array $args, array $assoc = array() ): array {
+	\WP_CLI::$out = array();
+	try {
+		( new VCAP\CLI\Command() )->data_removal( $args, $assoc );
+	} catch ( RuntimeException $e ) {
+		\WP_CLI::$out[] = 'halted';
+	}
+	return \WP_CLI::$out;
+};
+$rva_p62_on  = $rva_cli( array( 'on' ), array( 'confirm' => 'DELETE' ) );
+$rva_p62_on_kept = get_option( 'vcap_delete_on_uninstall' );
+$GLOBALS['vcap_test_options']['vcap_delete_on_uninstall'] = 'yes';
+$rva_p62_off    = $rva_cli( array( 'off' ) );
+$rva_p62_status = $rva_cli( array( 'status' ) );
+$rva_p62_kept   = get_option( 'vcap_delete_on_uninstall' );
+$GLOBALS['rva_locked_now'] = array();
+$rva_p62_free   = $rva_cli( array( 'off' ) );
+$GLOBALS['rva_locked_now'] = $rva_locked;
+check(
+	'RV-P6-2: "wp vcap data-removal on|off" changes nothing while the setting is locked on this site (message of the lock, exit code 1); "status" still answers; unlocked "off" works as before',
+	'no' === $rva_p62_on_kept && 'yes' === $rva_p62_kept && str_starts_with( (string) ( $rva_p62_on[0] ?? '' ), 'error: ' ) && str_contains( (string) ( $rva_p62_off[0] ?? '' ), 'set by the network administrator' ) && in_array( 'halted', $rva_p62_off, true )
+		&& array( 'line: on' ) === $rva_p62_status && str_starts_with( (string) ( $rva_p62_free[0] ?? '' ), 'success: ' ) && 'no' === get_option( 'vcap_delete_on_uninstall' ),
+	wp_json_encode( array( $rva_p62_on, $rva_p62_off, $rva_p62_status, $rva_p62_free ) )
+);
+// RV-P6-3: onboarding – the validity question is not asked and not applied while the rule is locked; a created redeem
+// page is not selected while "vcap_redeem_page_id" is locked.
+$rva_saved_posts              = $GLOBALS['vcap_test_posts'] ?? array();
+$GLOBALS['vcap_test_options'] = array( 'vcap_default_expiry_days' => '365' );
+$rva_p63_ask    = VCAP\Admin\Onboarding::needs_validity_choice();
+$rva_p63_choose = VCAP\Admin\Onboarding::choose_validity( 'statutory' );
+$rva_p63_insert = new ReflectionMethod( VCAP\Admin\Onboarding::class, 'insert_page' );
+$rva_p63_page   = $rva_p63_insert->invoke( null, 'redeem_page' );
+$rva_p63_opts   = $GLOBALS['vcap_test_options'];
+$GLOBALS['rva_locked_now'] = array();
+$rva_p63_ask_free = VCAP\Admin\Onboarding::needs_validity_choice();
+$rva_p63_page2    = $rva_p63_insert->invoke( null, 'redeem_page' );
+$rva_p63_free     = VCAP\Admin\Onboarding::choose_validity( 'days' );
+$GLOBALS['rva_locked_now'] = $rva_locked;
+$GLOBALS['vcap_test_posts'] = $rva_saved_posts;
+$rva_p63_src = (string) file_get_contents( VCAP_PATH . 'src/Admin/Onboarding.php' );
+check(
+	'RV-P6-3: Onboarding – locked default validity rule: no question, choose_validity() changes nothing; locked redeem page setting: the created page is not selected (create_page() neither); unlocked as before',
+	false === $rva_p63_ask && false === $rva_p63_choose && ! isset( $rva_p63_opts['vcap_default_expiry_rule'] ) && ! isset( $rva_p63_opts[ VCAP\Admin\Onboarding::VALIDITY_CHOICE ] ) && $rva_p63_page > 0 && ! isset( $rva_p63_opts['vcap_redeem_page_id'] )
+		&& true === $rva_p63_ask_free && $rva_p63_page2 > 0 && $rva_p63_page2 === get_option( 'vcap_redeem_page_id' ) && true === $rva_p63_free && 'days' === get_option( 'vcap_default_expiry_rule' )
+		&& str_contains( $rva_p63_src, "if ( \$existing && 'redeem_page' === \$which && ! \\VCAP\\SettingsRegistry::locked( 'vcap_redeem_page_id' ) ) {" ),
+	wp_json_encode( array( $rva_p63_ask, $rva_p63_choose, $rva_p63_opts, $rva_p63_ask_free, $rva_p63_free ) )
+);
+// RV-P6-4: locked table fields are shown read-only (every control disabled, no empty rows, no "Add row"/"Remove").
+$GLOBALS['vcap_test_options'] = array(
+	VCAP\Counter::LOCATIONS       => "Main till\nBranch",
+	VCAP\Markets::EXPIRY_OPTION   => array( array( 'country' => 'DE', 'years' => 3, 'end_of_year' => true, 'note' => 'BGB' ) ),
+	VCAP\Markets::TERMS_OPTION    => array( array( 'country' => 'AT', 'language' => '', 'text' => 'Terms AT' ) ),
+);
+$rva_p64_controls = static fn( string $html ): int => substr_count( $html, '<input type="text"' ) + substr_count( $html, '<input type="checkbox"' ) + substr_count( $html, '<input type="number"' ) + substr_count( $html, '<select' ) + substr_count( $html, '<textarea' );
+$rva_p64_render   = static function ( callable $render, array $field ): string {
+	ob_start();
+	$render( $field );
+	return (string) ob_get_clean();
+};
+$rva_saved_pll     = $GLOBALS['vcap_test_pll'] ?? array();
+$GLOBALS['vcap_test_pll'] = array();
+$rva_p64_tills     = $rva_p64_render( array( VCAP\CounterLocations::class, 'render' ), VCAP\CounterLocations::field() );
+$rva_p64_expiry    = $rva_p64_render( array( VCAP\Admin\CountryTableField::class, 'render' ), VCAP\SettingsRegistry::field( VCAP\Markets::EXPIRY_OPTION, array( 'title' => 'Validity', 'type' => VCAP\Admin\CountryTableField::EXPIRY_TYPE ) ) );
+$rva_p64_terms     = $rva_p64_render( array( VCAP\Admin\CountryTableField::class, 'render' ), VCAP\SettingsRegistry::field( VCAP\Markets::TERMS_OPTION, array( 'title' => 'Terms', 'type' => VCAP\Admin\CountryTableField::TERMS_TYPE ) ) );
+$GLOBALS['rva_locked_now'] = array();
+$rva_p64_tills_free = $rva_p64_render( array( VCAP\CounterLocations::class, 'render' ), VCAP\CounterLocations::field() );
+$GLOBALS['rva_locked_now'] = $rva_locked;
+$GLOBALS['vcap_test_pll'] = $rva_saved_pll;
+check(
+	'RV-P6-4: locked tills table and country tables – every control disabled, only the stored rows (no empty rows, no template, no "Add row"/"Remove"), the note "Set by the network administrator." shown; unlocked the tills table keeps its empty rows',
+	$rva_p64_controls( $rva_p64_tills ) > 0 && $rva_p64_controls( $rva_p64_tills ) === substr_count( $rva_p64_tills, ' disabled>' ) && str_contains( $rva_p64_tills, 'Set by the network administrator.' ) && ! str_contains( $rva_p64_tills_free, ' disabled>' )
+		&& substr_count( $rva_p64_tills_free, '<tr>' ) === substr_count( $rva_p64_tills, '<tr>' ) + VCAP\CounterLocations::BLANK_ROWS
+		&& 4 === $rva_p64_controls( $rva_p64_expiry ) && 4 === substr_count( $rva_p64_expiry, 'disabled="disabled"' ) && 3 === $rva_p64_controls( $rva_p64_terms ) && 3 === substr_count( $rva_p64_terms, 'disabled="disabled"' )
+		&& ! str_contains( $rva_p64_expiry . $rva_p64_terms, 'vcap-row-add' ) && ! str_contains( $rva_p64_expiry . $rva_p64_terms, '<template' ) && ! str_contains( $rva_p64_expiry . $rva_p64_terms, 'vcap-row-remove' ) && ! str_contains( $rva_p64_expiry, '[submitted]' )
+		&& str_contains( $rva_p64_expiry, 'Set by the network administrator.' ),
+	$rva_p64_tills . $rva_p64_expiry
+);
+// RV-P5-8: the lock message names the field title, the option name in brackets (import, WP-CLI, country profiles).
+$rva_p58_title  = VCAP\Admin\SettingsTools::labels()['vcap_code_length'] ?? '';
+$rva_p58_msg    = VCAP\SettingsRegistry::locked_message( 'vcap_code_length' );
+$rva_p58_parsed = VCAP\SettingsTransfer::parse( (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'vcap_code_length' => '20' ) ) ) );
+check(
+	'RV-P5-8: locked_message() names the field title of the settings page with the option name in brackets (also in the import warning); a setting without a field keeps the option name',
+	'' !== $rva_p58_title && $rva_p58_title . ' (vcap_code_length) is set by the network administrator and cannot be changed on this site.' === $rva_p58_msg
+		&& is_array( $rva_p58_parsed ) && str_starts_with( (string) ( $rva_p58_parsed['warnings'][0] ?? '' ), $rva_p58_title . ' (vcap_code_length) is set' )
+		&& 'vcap_settings_backups is set by the network administrator and cannot be changed on this site.' === VCAP\SettingsRegistry::locked_message( 'vcap_settings_backups' ),
+	$rva_p58_msg
+);
+unset( $GLOBALS['vcap_test_filters']['vcap_setting_locked'], $GLOBALS['rva_locked_now'] );
+// RV-P5-10: "Confirm data removal" – switched on there is no input, so no label points to one.
+$rva_p510_render = static function ( string $state ): string {
+	$GLOBALS['vcap_test_options']['vcap_delete_on_uninstall'] = $state;
+	ob_start();
+	VCAP\Admin\DataRemoval::render( array( 'title' => 'Confirm data removal' ) );
+	return (string) ob_get_clean();
+};
+$rva_p510_on  = $rva_p510_render( 'yes' );
+$rva_p510_off = $rva_p510_render( 'no' );
+check(
+	'RV-P5-10: data removal switched on – the title is plain text (no label without its field); switched off the label points to the input',
+	! str_contains( $rva_p510_on, '<label' ) && ! str_contains( $rva_p510_on, '<input' ) && str_contains( $rva_p510_on, '<th scope="row" class="titledesc">Confirm data removal</th>' )
+		&& str_contains( $rva_p510_off, '<label for="vcap_delete_on_uninstall_confirm">Confirm data removal</label>' ) && str_contains( $rva_p510_off, 'id="vcap_delete_on_uninstall_confirm"' ),
+	$rva_p510_on
+);
+// RV-P3-3: the texts on the statutory validity follow OD-5 (applied, not legally checked – never "verified" or "by law").
+$GLOBALS['vcap_test_options'] = array();
+$rva_p33_fields = array_column( array_filter( ( new VCAP\Settings() )->fields( '' ), static fn( $f ) => isset( $f['id'] ) ), null, 'id' );
+$rva_p33_onb    = (string) file_get_contents( VCAP_PATH . 'src/Admin/Onboarding.php' );
+check(
+	'RV-P3-3: "Statutory validity per country" and the choice "Statutory default" say "applied, not legally checked" (no "verified defaults"); the onboarding question no longer says "by law"',
+	str_contains( (string) ( $rva_p33_fields[ VCAP\Markets::EXPIRY_OPTION ]['desc'] ?? '' ), 'applied, not legally checked' ) && ! str_contains( (string) ( $rva_p33_fields[ VCAP\Markets::EXPIRY_OPTION ]['desc'] ?? '' ), 'verified' )
+		&& str_contains( (string) ( $rva_p33_fields['vcap_default_expiry_rule']['options']['statutory'] ?? '' ), 'applied, not legally checked' )
+		&& ! str_contains( $rva_p33_onb, 'by law' ) && 2 === substr_count( $rva_p33_onb, 'as the statutory validity (not legally checked)' ),
+	wp_json_encode( $rva_p33_fields['vcap_default_expiry_rule']['options'] ?? null )
+);
+// RV-P5-6: plain English source texts of refunds and expiry ("written off", no "booked off" / "order rest").
+$rva_p56_src = (string) file_get_contents( VCAP_PATH . 'src/Settings.php' );
+$rva_p56_red = array_column( array_filter( ( new VCAP\Settings() )->fields( 'redemption' ), static fn( $f ) => isset( $f['id'] ) ), null, 'id' );
+check(
+	'RV-P5-6: "Expired vouchers" says "remaining value written off", the block note "writing off an expired value is income"; the refund switch is "Refund below a promotion threshold after its bonus was used" with "remaining order total minus the bonus already used"',
+	str_contains( (string) ( $rva_p33_fields['vcap_expiry_behaviour']['options']['expires'] ?? $rva_p56_red['vcap_expiry_behaviour']['options']['expires'] ?? '' ), 'remaining value written off' )
+		&& ! str_contains( $rva_p56_src, 'booked off' ) && ! str_contains( $rva_p56_src, 'booking off' ) && ! str_contains( $rva_p56_src, 'order rest minus used bonus' ) && ! str_contains( $rva_p56_src, 'Refund below a used bonus' )
+		&& str_contains( $rva_p56_src, 'writing off an expired value is income' ) && str_contains( $rva_p56_src, "'Refund below a promotion threshold after its bonus was used'" ) && str_contains( $rva_p56_src, 'remaining order total minus the bonus already used' )
+);
+// RV-P6-6: "Shop currency only" is read on every cart check – stored autoloaded like the other request settings.
+$GLOBALS['vcap_test_options']  = array();
+$rva_p66_stored = VCAP\Settings::store_request_defaults();
+check(
+	'RV-P6-6: vcap_vouchers_shop_currency_only is one of Settings::REQUEST_SETTINGS – its default "no" is stored autoloaded on installation/upgrade',
+	in_array( VCAP\VoucherCurrency::OPTION, VCAP\Settings::REQUEST_SETTINGS, true ) && in_array( VCAP\VoucherCurrency::OPTION, $rva_p66_stored, true ) && 'no' === get_option( VCAP\VoucherCurrency::OPTION ) && 'yes' === ( $GLOBALS['vcap_test_autoload'][ VCAP\VoucherCurrency::OPTION ] ?? null ),
+	wp_json_encode( $rva_p66_stored )
+);
+$GLOBALS['vcap_test_options'] = $rva_saved_opts;
+$GLOBALS['vcap_test_filters'] = $rva_saved_filters;
+VCAP\SettingsRegistry::reset();
+VCAP\SettingsRegistry::reset_flags();
 // RV-P2-1: the plugin's own review hold is marked while the status changes, so Settlement::order_status_changed()
 // books nothing back for it even when "On hold" is a book-back status (OD-8); a person's hold is not marked.
 $rh_seen  = array();
