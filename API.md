@@ -176,8 +176,9 @@ it was found (status `active`, delivered, no ticket, remaining value: balance ab
 vouchers not redeemed); `$days_before` – the lead time it was found for (e.g. `30` or `7`); `$expires_at` – the printed
 expiry date, UTC `Y-m-d H:i:s`. Lead times: filter `vcap_voucher_expiring_days` (default `array( 30, 7 )`, 1–365,
 empty = never), independent of the reminder email (`vcap_expiry_reminder_days`). Each lead time covers the vouchers
-ending within its days and after the next smaller lead time, so a voucher found late (e.g. issued 10 days before its
-expiry) gets only the fitting one (7). Exactly once per voucher, lead time and expiry date (claim
+ending within its days and after the next smaller lead time: a voucher issued 5 days before its expiry gets only 7; one
+issued 10 days before gets 30 at once and 7 later. `$days_before` names the window, not the time left – the time left
+follows from `$expires_at` (RV-P6-5). Exactly once per voucher, lead time and expiry date (claim
 `expiring:{id}:{days}:{expires_at}`, fired after the claim is committed): a second run reports nothing new, a voucher
 extended later is reported again for its new date. Never with the expiry behaviour "never" (`vcap_expiry_behaviour`,
 SET-VC-06); with a grace period the printed date counts, not the end of the grace days.
@@ -670,14 +671,16 @@ works on the settings register (`config/settings.php`, `VCAP\SettingsRegistry`).
   (setting, current value, new value) and applies it after a second click; an automatic backup is taken before.
   Settings missing in the file are left unchanged. A file of an earlier build is read like the settings page reads the
   stored values, with a note in the preview: a country table as old text becomes its readable rows (unreadable lines
-  are left out), an empty number becomes its default, a never-saved validity rule (`''`) is skipped (PV-P1-2).
+  are left out), an empty number becomes its default, a never-saved validity rule (`''`) is skipped (PV-P1-2), and
+  `0` of `vcap_redemption_max_failures` (stored before its lower bound 1, OD-7) becomes `1`. An export carries what the
+  shop runs on: a number stored outside its min/max is exported as the nearest bound (RV-P1-2).
 - **Checks** (`SettingsTransfer::validate( $option, $value )`, also `wp vcap settings set`): `bool` takes yes/no
   (also on/off, 1/0, true/false), `int`/`decimal` a number within min/max (a value outside is refused, not moved to the
   bound as on the settings page), `select` one of its choices, `list` an array or comma-separated text, code prefix,
   suffix and separator the code characters, reminder days are stored normalised, whole numbers as whole numbers
   (`"5.0"` → `"5"`), text with the cleaning of its field (HTML of the default conditions, custom CSS, logo URL; PV-P4-5),
   `vcap_default_expiry_rule` only `statutory` or `days`; the filter
-  `vcap_settings_validate_value` (value or `WP_Error`, option, register entry, raw value as given – the 4th argument since contract 1.8.0) lets add-ons check their own options, also replacing a `WP_Error` of the type check. An add-on's option array takes the register type `map` (keys and nesting kept, text cleaned; `wp vcap settings set <key> '{"…":…}'` takes a JSON object), SET-VC-27.
+  `vcap_settings_validate_value` (value or `WP_Error`, option, register entry, raw value as given – the 4th argument since contract 1.8.0) lets add-ons check their own options, also replacing a `WP_Error` of the type check. An add-on's option array takes the register type `map` (keys and nesting kept, text cleaned; `wp vcap settings set <key> '{"…":…}'` takes a JSON object), SET-VC-27 – register it as `$settings['my_addon_settings'] = array( 'type' => 'map', 'default' => array(), 'section' => 'delivery' );` (a map without a default gets `array()`, and `''`/`null` in a file are read as an empty map, RV-P6-1). A change of a map's keys counts as a change; the order of its keys does not (RV-P1-3).
 - **Reset** (SET-VC-15, PV-P1-3): per section or for all sections. A setting returns to its register `default` – what
   an existing shop runs on while it never saved it –, never to the `fresh` value of a new installation: the option is
   deleted (the autoloaded request settings are stored with their default). `SettingsTransfer::reset_preview( $section )`
@@ -719,7 +722,8 @@ Every change made this way is in the change log with the source "WP-CLI" (profil
 
 `VCAP\LegalInfo` – block "Issuer and legal texts" in *Settings → Vouchers → General*. Settings (register, section
 General, `legal` = true, all empty by default): `vcap_issuer_name`, `vcap_issuer_address` (lines), `vcap_issuer_contact`,
-`vcap_terms_url`, `vcap_privacy_url`, `vcap_withdrawal_url` (http(s) only, checked on the page and on import/WP-CLI),
+`vcap_terms_url`, `vcap_privacy_url`, `vcap_withdrawal_url` (http(s) only, checked on the page – from the raw input, so
+percent-encoded characters are kept (RV-P1-4) – and on import/WP-CLI),
 `vcap_legal_text` (plain text). Placeholders in PDF templates and voucher emails (`Placeholders::definitions()`, so also
 the PDF designer list and "Available placeholders" of the email settings):
 
@@ -727,7 +731,7 @@ the PDF designer list and "Available placeholders" of the email settings):
 |---|---|---|
 | `{issuer}` | name, address, contact – one per line | site name; WooCommerce store address, always with the country; contact = sender address of the WooCommerce emails (`woocommerce_email_from_address`, OD-4), nothing if that is empty (no other address) |
 | `{legal_text}` | free legal text | nothing |
-| `{terms_url}` | terms and conditions link | WooCommerce terms page (`wc_terms_and_conditions_page_id()`) |
+| `{terms_url}` | terms and conditions link | WooCommerce terms page (`wc_terms_and_conditions_page_id()`) while it is published, else nothing (RV-P3-6) |
 | `{privacy_url}` | privacy policy link | WordPress privacy page (`get_privacy_policy_url()`) |
 | `{withdrawal_url}` | right of withdrawal link | nothing |
 
@@ -735,7 +739,7 @@ The defaults are taken when the voucher is rendered. No default template or emai
 and emails stay unchanged. Translation: WPML via `wpml-config.xml` (admin-texts), Polylang via
 `Compat\Multilingual::OPTIONS` (string translation). The texts are not legally checked (LEGAL_TEXTS.md section 1).
 Accessors: `LegalInfo::issuer()`, `issuer_name()`, `issuer_address()`, `issuer_contact()`, `sender_address()`, `legal_text()`,
-`terms_url()`, `privacy_url()`, `withdrawal_url()`, `placeholders()`.
+`terms_url()`, `terms_page_url()`, `privacy_url()`, `withdrawal_url()`, `placeholders()`.
 
 ### Sequential voucher number (SET-VC-13)
 
@@ -758,13 +762,19 @@ pattern has no `{prefix}`), `vcap_voucher_number_digits` (5, 1–12, leading zer
   `UPDATE … SET option_value = LAST_INSERT_ID(option_value + 1)` and read back with `SELECT LAST_INSERT_ID()` on the
   same connection – the row lock serialises concurrent orders. The increment and the write onto the voucher
   (`UPDATE … SET voucher_number = … WHERE id = … AND voucher_number = ''`) run in one transaction; if the write fails the
-  increment is rolled back. (A gap remains possible only if `wp_options` is not InnoDB.)
+  increment is rolled back. (A gap remains possible only if `wp_options` is not InnoDB.) A number another voucher has
+  already (after a changed pattern or prefix, or from the filter) is skipped: the next counter value is taken (at most
+  `VoucherNumber::MAX_SKIPS` = 100, then the voucher gets no number and a warning is logged). Changing
+  `vcap_voucher_number_reset` from any source (settings page, import, WP-CLI, reset) raises the counter used from then
+  on to at least the current year's count of the other counter (`VoucherNumber::carry_counter()`, hooked to
+  `add_option_` / `update_option_` / `delete_option_vcap_voucher_number_reset`), so `{year}-{number}` does not start at
+  `2026-00001` again (RV-P1-1).
 - **Storage:** column `voucher_number` of the voucher table (schema 1.9.0, indexed), property `Voucher::$voucher_number`.
   `Voucher::to_row()` never writes it (saving a voucher cannot change a number); before the schema step nothing is
   assigned (`Install::voucher_number_ready()`).
 - **Output:** placeholder `{voucher_number}` (PDF templates, emails; '' without a number), column "Voucher no." in the
   voucher list (search finds the exact number) and – only while switched on – in the redemption journal (page and CSV,
-  after "Code") and "Belegfeld 2" of the DATEV export (DATEV length 12, longer numbers are cut; "Belegfeld 1" keeps the
+  after "Code") and "Belegfeld 2" of the DATEV export (DATEV length 12, a longer number keeps its last 12 characters, RV-P1-5; "Belegfeld 1" keeps the
   order number or code). Switched off, journal CSV and DATEV file are byte-identical to before.
 - Helpers: `VoucherNumber::enabled()`, `config()`, `format( $sequence, $year, $config )`, `preview()`, `assign( $voucher )`.
 
@@ -811,7 +821,9 @@ counter columns, payment methods, retention days) and the Form Captain hooks bel
 
 **Settings of an add-on (contract 1.10.0, SET-VC-27).** `vcap_settings_fields` is the WooCommerce settings API: WooCommerce
 saves every field `id` as an option of its own (no prefix, never read by the add-on, never removed on uninstall). An
-add-on shows its settings as rows instead and saves them into its own option:
+add-on shows its settings as rows instead and saves them into its own option. `render( $row )` gets the row with two
+extra keys: `input_id` – the id of the main input, labelled by the row title – and `description_id` – the id of the
+row text for `aria-describedby` (`''` without text and link):
 
 ```php
 if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSION, '1.10.0', '>=' ) ) {
@@ -822,9 +834,10 @@ if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSIO
                 'title'    => __( 'SMS log', 'my-addon' ),
                 'text'     => __( 'Days to keep the send log.', 'my-addon' ),
                 'replaces' => 'sms_delivery', // Removes the hint line of config/pro-hints.php.
-                'render'   => function () {
+                'render'   => function ( array $row ) {
                     $value = (int) ( get_option( 'my_addon_settings', array() )['sms_log_days'] ?? 180 );
-                    echo '<input type="number" min="1" name="my_addon_settings[sms_log_days]" value="' . esc_attr( $value ) . '">';
+                    // id = $row['input_id'] (the row title is its label), aria-describedby = $row['description_id'].
+                    echo '<input type="number" min="1" id="' . esc_attr( $row['input_id'] ) . '" aria-describedby="' . esc_attr( $row['description_id'] ) . '" name="my_addon_settings[sms_log_days]" value="' . esc_attr( $value ) . '">';
                 },
             );
         }
@@ -849,7 +862,7 @@ if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSIO
 | `vcap_admin_menu_icon` | filter | `string $icon` (default `dashicons-tickets-alt`) | 1.2.0 | White label: icon of the main admin menu, as accepted by `add_menu_page()` (dashicon, image URL or data URI). |
 | `vcap_settings_sections` | filter | `array $sections` (id ⇒ label) | 1.2.0 | Own section of WooCommerce → Settings → Vouchers; core sections cannot be renamed or removed. |
 | `vcap_settings_fields` | filter | `array $fields`, `string $section` | 1.0.0 | Fields of a section (WooCommerce settings API, saved by WooCommerce). WooCommerce saves every field `id` as an option of its own – meant for the core's own fields, **not for add-ons** (use the two hooks below). An add-on section starts empty. |
-| `vcap_settings_addon_rows` | filter | `array $rows`, `string $section` | 1.3.0 | Settings rows of add-ons (same form as the other Captain cores). Row: `id`, `section` (default: the current one), `title`, `text`, `link` (https only), `render` (callable, gets the row and prints the add-on's own inputs with its own `name` attributes, e.g. `captain_addon_settings[voucher][key]`), `replaces` (hint ids, string or array). The core prints the rows in a block "Add-on settings" and stores nothing for them (`is_option` false); a row without `render`, with a plain-http link or of another section is dropped; a throwing `render` is logged and shows a notice. |
+| `vcap_settings_addon_rows` | filter | `array $rows`, `string $section` | 1.3.0 | Settings rows of add-ons (same form as the other Captain cores). Row: `id`, `section` (default: the current one), `title`, `text`, `link` (https only), `render` (callable, gets the row plus `input_id` and `description_id` and prints the add-on's own inputs with its own `name` attributes, e.g. `captain_addon_settings[voucher][key]`; the main input uses `id` = `input_id`, which the row title labels, and `aria-describedby` = `description_id`), `replaces` (hint ids, string or array). The core prints the rows in a block "Add-on settings" and stores nothing for them (`is_option` false); a row without `render`, with a plain-http link or of another section is dropped; a throwing `render` is logged and shows a notice. |
 | `vcap_settings_saved` | action | `string $section` | 1.3.0 | A section of the tab was saved, after WooCommerce stored the core fields – the settings nonce and `manage_woocommerce` are checked. Add-ons read their inputs from `$_POST` here and save them into their own option (register the option with `vcap_settings_registry`, type `map`, for export, change log and WP-CLI). |
 | `vcap_settings_hints` | filter | `array $hints` (each `id`, `section`, `title`, `text`, `link`) | 1.3.0 | Hint lines on add-on functions at the end of a core section (decision S1, docs/FREE-PREMIUM.md rule 3): text only, no form control; list in `config/pro-hints.php` (`white_label`, `sms_delivery`, `wallet_passes`, `bulk_orders`). A row of `vcap_settings_addon_rows` (or a core field) with `'replaces' => '<id>'` (string or array) removes its line. |
 | `vcap_settings_registry` | filter | `array $settings` (option ⇒ `type`, `default`, `min`, `max`, `empty`, `choices`, `section`, `legal`, `export`, `secret`, `fresh`) | 1.3.0 | Settings register (`config/settings.php`, class `VCAP\SettingsRegistry`, SET-VC-01): one entry per option with default, type, bounds, section, legal weight, export and secret flag. Add-ons register their own options here (export without secrets, change log, WP-CLI); core entries cannot be removed. `SettingsRegistry::field( $option, $field )` completes a settings field with id, default and min/max; every number setting is also checked on the server when the tab is saved (out of range → nearest bound, no number → stored value kept). `Settings::defaults()` replaces the constant `Settings::DEFAULTS`, which stays as a deprecated copy of the 1.2.0 defaults (65 options, not maintained). |
@@ -859,7 +872,7 @@ if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSIO
 | `vcap_balance_deduct_statuses`, `vcap_balance_restore_statuses` | filter | the setting of the same name instead of the fixed list (`string[]`; deduct default `['processing','completed']` – paid statuses only, empty = default; restore default `['cancelled','refunded','failed']` – any registered status except the paid ones (`wc_get_is_paid_statuses()`, OD-8), empty = default) | 1.0.0 | SET-VC-05 (1.12 no. 7): order statuses that charge and book back balances are settings (Settings → Vouchers → Redemption & balance → *Refund & cancellation*); each filter gets the setting and wins. Helpers `Coupons\Settlement::restore_statuses()`, `setting_deduct_statuses()`, `setting_restore_statuses()`. |
 | `vcap_allow_refund_of_spent_vouchers` | filter | `bool $allow` (setting of the same name, default no), `WC_Order`, `float $amount`, `float $spent` | 1.1.0 | SET-VC-05 (1.12 no. 1): see the next row. |
 | `vcap_allow_refund_of_spent_top_ups`, `vcap_allow_refund_of_used_bonus`, `vcap_refund_guest_as_gift_card`, `vcap_keep_status_on_partial_return`, `vcap_restore_extension_days` | filter | the setting of the same name instead of the fixed default (`bool` no / no / yes / yes; days `int` 0, 0–3650) and the arguments as before | 1.2.0 | SET-VC-05 (1.12 no. 1–6): refund and cancellation rules are settings (Settings → Vouchers → Redemption & balance → *Refund & cancellation*, legal weight, not legally checked; TAX.md 5.3); each filter gets the setting and wins. |
-| `vcap_expiry_behaviour`, `vcap_expiry_grace_days`, `vcap_expiry_staff_extension_days` | filter | `string $behaviour` (setting `vcap_expiry_behaviour`: `expires` default, `grace`, `never`); `int $days` (setting `vcap_expiry_grace_days`, default 30; `vcap_expiry_staff_extension_days`, default 0 = no limit) | 1.3.0 | SET-VC-06: what happens when the validity ends (`VCAP\ExpiryPolicy`, Settings → Vouchers → General "When the validity ends"). `expires` = as before (expired and booked off at the date); `grace` = still redeemable for the grace days (cart, Store API, admin orders, redemption API, counter; `Voucher::is_expired()` and WooCommerce's coupon expiry check follow it), the "expired" booking and the liability's "expired" bucket move to the end of the grace period; `never` = the date is a notice only, nothing expires or is booked off, and no expiry reminder is sent (OD-3: `Delivery::send_expiry_reminders()` sends nothing, `VoucherRepository::due_for_expiry_reminder()` finds nothing, the bulk action "Send expiry reminder" skips all; `ExpiryPolicy::reminders_enabled()`); `expires` and `grace` keep the reminders unchanged. Staff extension: voucher edit and bulk "Extend validity" refuse a date more than the days after the current expiry or today. The filters get the setting and win. Not legally or tax checked (TAX.md 6.1a). |
+| `vcap_expiry_behaviour`, `vcap_expiry_grace_days`, `vcap_expiry_staff_extension_days` | filter | `string $behaviour` (setting `vcap_expiry_behaviour`: `expires` default, `grace`, `never`); `int $days` (setting `vcap_expiry_grace_days`, default 30; `vcap_expiry_staff_extension_days`, default 0 = no limit) | 1.3.0 | SET-VC-06: what happens when the validity ends (`VCAP\ExpiryPolicy`, Settings → Vouchers → General "When the validity ends"). `expires` = as before (expired and booked off at the date); `grace` = still redeemable for the grace days (cart, Store API, admin orders, redemption API, counter; `Voucher::is_expired()` and WooCommerce's coupon expiry check follow it), the "expired" booking and the liability's "expired" bucket move to the end of the grace period; `never` = the date is a notice only, nothing expires or is booked off, and no expiry reminder is sent (OD-3: `Delivery::send_expiry_reminders()` sends nothing, `VoucherRepository::due_for_expiry_reminder()` finds nothing, the bulk action "Send expiry reminder" skips all; `ExpiryPolicy::reminders_enabled()`); `expires` and `grace` keep the reminders unchanged. Staff extension: voucher edit and bulk "Extend validity" refuse a date more than the days after the original expiry (the date before the first change by hand, from the voucher history; all changes together) or today; users with `manage_woocommerce` are not limited. Grace and extension days are calendar days in the shop time zone. Retention ("anonymise after expiry"), bundled delivery and the latest delivery date follow the behaviour too (end of the grace period; never with `never`). The filters get the setting and win. Not legally or tax checked (TAX.md 6.1a). |
 | `vcap_affiliate_commission_on_voucher_sales`, `vcap_passcaptain_restore_on_revoke` | filter | the setting of the same name (`bool`, default yes) and the arguments as before | 1.1.0 | SET-VC-33 (1.12 no. 38, 39): see the next row. |
 | `vcap_physical_activation_statuses`, `vcap_review_first_redemption_only`, `vcap_subscription_issue_on_switch` | filter | the setting of the same name (statuses `string[]` default `['completed']`; first redemption only `bool` default yes; subscription switch `bool` default no) and the arguments as before | 1.2.0 | SET-VC-33 (1.12 no. 12, 35, 38–40): rules of physical cards and partner plugins are settings (Settings → Vouchers → Integrations (API) → *Integration rules*); each filter gets the setting and wins. Physical cards: only paid statuses, empty = completed. |
 | `vcap_settings_partner_active` | filter | `bool $active`, `string $partner` (`review`, `affiliate`, `passcaptain`, `subscriptions`) | 1.3.0 | SET-VC-33: whether the rules of a partner plugin are shown in *Integration rules* (a hidden rule keeps its value and still applies). |
@@ -871,7 +884,7 @@ if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSIO
 | `vcap_country_profiles` | filter | `array $profiles` (id ⇒ `country`, `checked`, `settings`, `expiry_row`, `tax`, `accounting`, `label`) | 1.3.0 | SET-VC-02: add country profiles or change suggested values (see *Country profiles*). Only exportable settings can be suggested (never secrets or "Remove all data"); a profile is always applied after the preview. Set `checked` only after the legal and tax check for that country. |
 | `vcap_pro_hints_hidden` | filter | `bool $hidden`, `int $user_id` | 1.3.0 | Whether the hint lines are hidden for the current user (default: the user's setting "Hide hints on extensions"). |
 | `vcap_voucher_excluded_gateways` | filter | `string[] $ids` (setting `vcap_voucher_excluded_gateways` "Do not sell vouchers with", default none) | 1.3.0 | SET-VC-19: payment gateway ids not offered while the cart (or the order paid on "Pay for order") contains a voucher product (`PaymentMethods::excluded()`); the filter wins over the setting. |
-| `vcap_vouchers_shop_currency_only` | filter | `bool $only` (setting `vcap_vouchers_shop_currency_only` "Sell vouchers only in the shop currency", default no) | 1.3.0 | SET-VC-32: while true, voucher products cannot be added to the cart or checked out when the active currency (`get_woocommerce_currency()`, set by a currency switcher) differs from the shop base currency (`VoucherCurrency::refused()`); the filter wins over the setting. |
+| `vcap_vouchers_shop_currency_only` | filter | `bool $only` (setting `vcap_vouchers_shop_currency_only` "Sell vouchers only in the shop currency", default no) | 1.3.0 | SET-VC-32: while true, voucher products cannot be added to the cart or checked out when the active currency (`get_woocommerce_currency()`, set by a currency switcher) differs from the shop base currency (`VoucherCurrency::refused()`); the filter wins over the setting. A currency switcher without adapter is named in *Multi-currency status* (Settings → Vouchers → General → Currencies, "not supported"); the exchange rate then comes from an add-on or your own code through the filter `vcap_amount_to_base_currency` (`float $amount`, `string $currency`, `WC_Order`; return the amount in the shop base currency). |
 | `vcap_consent_required` | filter | `bool $required` (product setting "Consent checkbox", else the setting `vcap_consent_enabled`, default no), `array $config` | 1.3.0 | SET-VC-12: whether the product page of a voucher asks for the required consent checkbox (built-in field `consent`, also checked in the Store API add-to-cart request and at checkout). The order line keeps text and time (`_vcap_fields['consent']` with `label`, `value`, `given_at` UTC), the voucher takes it over with its fields, gets the history event `purchase_consent` and the personal data export lists it. Not legally checked. |
 | `vcap_consent_text` | filter | `string $text` (setting `vcap_consent_text`, empty = "I have read the terms of this voucher and agree to them.") | 1.3.0 | SET-VC-12: text of the consent checkbox (one line of plain text, at most 500 characters, stored with the order as shown). |
 | `vcap_bonus_code_prefix`, `vcap_referral_code_prefix` | filter | `string $prefix` (settings of the same name, default `BONUS` / `FRIEND` as before; bonus: also `array $campaign`, `WC_Order`) | 1.1.0 | SET-VC-24: prefix of new bonus and referral codes; the filter gets the setting and wins. |

@@ -139,7 +139,7 @@ with a public API contract, the contract starts with 1.1.0). Add-ons check the c
 | `vcap_event_labels` | 1.1.0 | `src/VoucherRepository.php` | Labels of connector events in the voucher history. |
 | `vcap_expiry_behaviour` | 1.3.0 | `src/ExpiryPolicy.php` | What happens when the validity of a voucher ends: "expires" (booked off at the date), "grace" (still redeemable for the grace days, booked off when they end) or "never" (date shown as a notice only). Gets the setting; the filter wins. Not legally checked – derecognition is income. |
 | `vcap_expiry_grace_days` | 1.3.0 | `src/ExpiryPolicy.php` | Days a voucher stays redeemable after its expiry date with the behaviour "grace". Gets the setting; the filter wins (at least 0). |
-| `vcap_expiry_staff_extension_days` | 1.3.0 | `src/ExpiryPolicy.php` | Days staff may extend the validity of a voucher by hand (voucher edit and bulk action "Extend validity"), counted from its current expiry date or today, whichever is later. 0 = no limit. Gets the setting; the filter wins. |
+| `vcap_expiry_staff_extension_days` | 1.3.0 | `src/ExpiryPolicy.php` | Days staff may extend the validity of a voucher by hand (voucher edit and bulk action "Extend validity"), counted from the expiry date it had before staff first changed it, or today, whichever is later – over all changes together. Users who may manage WooCommerce are not limited. 0 = no limit. Gets the setting; the filter wins. |
 | `vcap_field_definitions` | 1.0.0 | `src/Fields.php` | – |
 | `vcap_field_group_applies` | 1.0.0 | `src/Fields.php` | – |
 | `vcap_first_order_counting_statuses` | 1.1.0 | `src/FirstOrderCoupons.php` | – |
@@ -288,7 +288,7 @@ with a public API contract, the contract starts with 1.1.0). Add-ons check the c
 | `vcap_voucher_is_means_of_payment` | 1.2.0 | `src/Coupons/CartCoupons.php` | – |
 | `vcap_voucher_links` | 1.2.0 | `src/Downloads.php` | Extra links of a voucher in its email and the customer's voucher list, e.g. "Add to Wallet". Args: list of array{label: string, url: string, id?: string, image?: string, width?: int, alt?: string}, Voucher, context ("email", "email_plain", "account" or "placeholder"). |
 | `vcap_voucher_next_steps` | 1.2.0 | `templates/emails/plain/voucher.php`, `templates/emails/voucher.php` | Steps after receiving the voucher (e.g. "exchange it for tickets on the redeem page"); connectors add them for their voucher types. Empty: the usual "enter the code at checkout" hint. |
-| `vcap_voucher_number` | 1.3.0 | `src/VoucherNumber.php` | The sequential number of a voucher before it is stored (SET-VC-13). Args: string number, int counter value, int year, Voucher. Keep it unique (max. 64 characters); '' gives the voucher no number. |
+| `vcap_voucher_number` | 1.3.0 | `src/VoucherNumber.php` | The sequential number of a voucher before it is stored (SET-VC-13). Args: string number, int counter value, int year, Voucher. Keep it unique (max. 64 characters); '' gives the voucher no number. A number another voucher has already is not given: the next counter value is taken instead. |
 | `vcap_voucher_number_enabled` | 1.3.0 | `src/VoucherNumber.php` | Whether new vouchers get a sequential voucher number (SET-VC-13). Args: bool from the setting "Voucher numbers". The filter wins over the setting. |
 | `vcap_voucher_pays_after_tax` | 1.2.0 | `src/PaymentVouchers.php` | – |
 | `vcap_voucher_pays_shipping_and_fees` | 1.2.0 | `src/PaymentVouchers.php` | Whether a voucher paying after tax may also pay shipping and fees (default: when it is not limited to products or categories). |

@@ -559,7 +559,8 @@ final class Ledger {
 	/** One CSV line of liability_rows(). */
 	public static function liability_line( array $r, string $date ): array {
 		$types = Voucher::types();
-		return array( $date, $r['code'], $types[ $r['type'] ] ?? $r['type'], $r['currency'], Csv::date( $r['issued'] ), Csv::date( $r['expires'], false ), Format::order_number( $r['order_id'] ), $r['order_id'] ?: '', Csv::number( $r['outstanding'], (int) ( $r['decimals'] ?? 2 ) ), $r['expired'] ? __( 'Yes', 'voucher-captain' ) : __( 'No', 'voucher-captain' ), ( $r['sold'] ?? true ) ? __( 'Yes', 'voucher-captain' ) : __( 'No', 'voucher-captain' ) );
+		// RV-P3-5: the report date in the CSV date format, like "Issued" and "Expires".
+		return array( Csv::day( $date ), $r['code'], $types[ $r['type'] ] ?? $r['type'], $r['currency'], Csv::date( $r['issued'] ), Csv::date( $r['expires'], false ), Format::order_number( $r['order_id'] ), $r['order_id'] ?: '', Csv::number( $r['outstanding'], (int) ( $r['decimals'] ?? 2 ) ), $r['expired'] ? __( 'Yes', 'voucher-captain' ) : __( 'No', 'voucher-captain' ), ( $r['sold'] ?? true ) ? __( 'Yes', 'voucher-captain' ) : __( 'No', 'voucher-captain' ) );
 	}
 
 	/**

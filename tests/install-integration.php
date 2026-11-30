@@ -402,6 +402,55 @@ foreach ( $vc13_keep as $vc13_opt => $vc13_val ) {
 	false === $vc13_val ? delete_option( $vc13_opt ) : update_option( $vc13_opt, $vc13_val );
 }
 
+// RV-P1-1: switching "Start again at 1" with update_option() (as the settings page, import and WP-CLI do) carries the
+// count over through the real option hooks – yearly → never → yearly gives 1, 2, 3, 4 of one year, no number twice.
+$rv11_keep = array();
+foreach ( array( 'vcap_voucher_number_enabled', 'vcap_voucher_number_prefix', 'vcap_voucher_number_reset' ) as $rv11_opt ) {
+	$rv11_keep[ $rv11_opt ] = get_option( $rv11_opt, false );
+}
+$rv11_year = VCAP\VoucherNumber::year_of( null );
+delete_option( VCAP\VoucherNumber::SEQUENCE_OPTION );
+delete_option( VCAP\VoucherNumber::SEQUENCE_OPTION . '_' . $rv11_year );
+update_option( 'vcap_voucher_number_enabled', 'yes' );
+update_option( 'vcap_voucher_number_prefix', 'RV' . wp_rand( 100, 999 ) . '-' );
+update_option( 'vcap_voucher_number_reset', 'yearly' );
+$rv11_vouchers = array();
+foreach ( array( 'yearly', 'never', 'never', 'yearly' ) as $rv11_reset ) {
+	update_option( 'vcap_voucher_number_reset', $rv11_reset );
+	$rv11_vouchers[] = vcap()->issuer->issue_standalone( array( 'amount' => 10, 'send' => false, 'source' => 'rv-test' ) );
+}
+$rv11_numbers = array_map( static fn( $v ) => $v instanceof VCAP\Voucher ? $v->voucher_number : '', $rv11_vouchers );
+$rv11_seq     = array_map( static fn( $n ) => (int) substr( (string) strrchr( $n, '-' ), 1 ), $rv11_numbers );
+foreach ( $rv11_vouchers as $rv11_v ) {
+	if ( $rv11_v instanceof VCAP\Voucher ) {
+		$rv11_v->coupon_id && wp_delete_post( $rv11_v->coupon_id, true );
+		vcap()->vouchers->delete( $rv11_v->id );
+	}
+}
+foreach ( $rv11_keep as $rv11_opt => $rv11_val ) {
+	false === $rv11_val ? delete_option( $rv11_opt ) : update_option( $rv11_opt, $rv11_val );
+}
+vcap_inst_assert( array( 1, 2, 3, 4 ) === $rv11_seq && 4 === count( array_unique( $rv11_numbers ) ) && str_contains( $rv11_numbers[0], (string) $rv11_year ), 'RV-P1-1: switching the voucher number restart yearly → never → yearly continues the count, no number is given twice' );
+
+// RV-P3-6: {terms_url} falls back to the WooCommerce terms page only while it is published.
+$rv36_keep = array(
+	'woocommerce_terms_page_id' => get_option( 'woocommerce_terms_page_id', false ),
+	'vcap_terms_url'            => get_option( 'vcap_terms_url', false ),
+);
+delete_option( 'vcap_terms_url' );
+$rv36_page = (int) wp_insert_post( array( 'post_type' => 'page', 'post_title' => 'RV terms', 'post_status' => 'draft' ) );
+update_option( 'woocommerce_terms_page_id', $rv36_page );
+$rv36_draft = VCAP\LegalInfo::terms_url();
+wp_update_post( array( 'ID' => $rv36_page, 'post_status' => 'publish' ) );
+$rv36_live = VCAP\LegalInfo::terms_url();
+wp_trash_post( $rv36_page );
+$rv36_trash = VCAP\LegalInfo::terms_url();
+wp_delete_post( $rv36_page, true );
+foreach ( $rv36_keep as $rv36_opt => $rv36_val ) {
+	false === $rv36_val ? delete_option( $rv36_opt ) : update_option( $rv36_opt, $rv36_val );
+}
+vcap_inst_assert( '' === $rv36_draft && '' !== $rv36_live && '' === $rv36_trash, 'RV-P3-6: {terms_url} links the WooCommerce terms page only while it is published (not as draft or in the trash)' );
+
 // A voucher coupon without its voucher (row deleted, data removed) is never redeemed as an ordinary coupon.
 $u_refused = 0;
 try {

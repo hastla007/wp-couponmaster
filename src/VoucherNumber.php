@@ -21,6 +21,10 @@ defined( 'ABSPATH' ) || exit;
  *
  * Storage: column vcap_vouchers.voucher_number (schema 1.9.0). Voucher::to_row() never writes it, so saving a
  * voucher can never overwrite or clear its number; only assign() writes it, once.
+ *
+ * Switching "Start again at 1" (settings page, import, WP-CLI, reset) carries the count of the current year over to
+ * the counter used from then on (carry_counter()), and assign() skips a counter value whose number a voucher has
+ * already (RV-P1-1) – so a number is never given twice, also after switching back and forth or changing the pattern.
  */
 final class VoucherNumber {
 	public const OPTION_ENABLED = 'vcap_voucher_number_enabled';
@@ -37,6 +41,20 @@ final class VoucherNumber {
 	/** Longest pattern and prefix accepted by the settings. */
 	public const PATTERN_LENGTH = 40;
 	public const PREFIX_LENGTH  = 20;
+	/** RV-P1-1: most counter values one assignment skips because their number exists already (then no number). */
+	public const MAX_SKIPS = 100;
+
+	/**
+	 * RV-P1-1: a change of "Start again at 1" from any source (settings page, import, WP-CLI, reset) carries the
+	 * count over to the counter used from then on.
+	 *
+	 * @since 1.3.0
+	 */
+	public static function register(): void {
+		add_action( 'add_option_' . self::OPTION_RESET, array( self::class, 'carry_counter' ) );
+		add_action( 'update_option_' . self::OPTION_RESET, array( self::class, 'carry_counter' ) );
+		add_action( 'delete_option_' . self::OPTION_RESET, array( self::class, 'carry_counter' ) );
+	}
 
 	/** Whether new vouchers get a number: the setting, then the filter (which wins). */
 	public static function enabled(): bool {
@@ -141,15 +159,27 @@ final class VoucherNumber {
 		}
 		$sequence = self::next( $option );
 		$number   = '';
-		if ( $sequence > 0 ) {
+		$skipped  = 0;
+		while ( $sequence > 0 ) {
 			$number = self::format( $sequence, $year, $config );
 			/**
 			 * The sequential number of a voucher before it is stored (SET-VC-13). Args: string number, int counter
-			 * value, int year, Voucher. Keep it unique (max. 64 characters); '' gives the voucher no number.
+			 * value, int year, Voucher. Keep it unique (max. 64 characters); '' gives the voucher no number. A number
+			 * another voucher has already is not given: the next counter value is taken instead.
 			 *
 			 * @since 1.3.0
 			 */
 			$number = substr( trim( (string) apply_filters( 'vcap_voucher_number', $number, $sequence, $year, $voucher ) ), 0, self::MAX_LENGTH );
+			if ( '' === $number || ! self::taken( $number, $voucher->id ) ) {
+				break;
+			}
+			// RV-P1-1: the number exists already (restart switched, pattern changed back, filter) – never twice.
+			$number = '';
+			if ( ++$skipped > self::MAX_SKIPS ) {
+				Logger::warning( 'Voucher number not given: the next numbers exist already.', array( 'voucher_id' => $voucher->id, 'counter' => $option ) );
+				break;
+			}
+			$sequence = self::next( $option );
 		}
 		$written = '' !== $number && 1 === (int) $wpdb->query( $wpdb->prepare( 'UPDATE %i SET voucher_number = %s WHERE id = %d AND voucher_number = %s', Install::tables()['vouchers'], $number, $voucher->id, '' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		if ( $written && Db::commit() ) {
@@ -161,6 +191,35 @@ final class VoucherNumber {
 		// Not written (filter gave '', database error, numbered meanwhile): the counter goes back, no gap.
 		Db::rollback_if_error( 'voucher_number', array( 'voucher_id' => $voucher->id ) );
 		return '';
+	}
+
+	/** RV-P1-1: whether another voucher has the number $number already. */
+	private static function taken( string $number, int $voucher_id ): bool {
+		global $wpdb;
+		return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE voucher_number = %s AND id <> %d LIMIT 1', Install::tables()['vouchers'], $number, $voucher_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	/**
+	 * RV-P1-1: after "Start again at 1" changed, the counter used from now on continues at least from the count of
+	 * the current year in the other counter (yearly → never: the never counter starts after this year's numbers;
+	 * never → yearly: this year's counter starts after the never counter). Without it the default pattern
+	 * {year}-{number} would give 2026-00001 again. A counter is only ever raised.
+	 *
+	 * @since 1.3.0
+	 */
+	public static function carry_counter(): void {
+		global $wpdb;
+		$year  = self::year_of( null );
+		$reset = self::config()['reset'];
+		$to    = self::sequence_option( $year, $reset );
+		$from  = self::sequence_option( $year, 'never' === $reset ? 'yearly' : 'never' );
+		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $from ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		if ( $count <= 0 ) {
+			return;
+		}
+		self::ensure_counter( $to );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = GREATEST(CAST(option_value AS UNSIGNED), %d) WHERE option_name = %s", $count, $to ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		wp_cache_delete( $to, 'options' );
 	}
 
 	/** Creates the counter row of a period once (value 0, not autoloaded); an existing row is left alone. */
@@ -211,9 +270,11 @@ final class VoucherNumber {
 		if ( $ok ) {
 			return $value;
 		}
+		$message = self::invalid_message( $id, $value );
 		if ( class_exists( '\WC_Admin_Settings' ) ) {
-			\WC_Admin_Settings::add_error( self::invalid_message( $id, $value ) );
+			\WC_Admin_Settings::add_error( $message );
 		}
+		SettingsRegistry::flag( $id, $message ); // RV-P5-2: the field is marked on the page shown after saving.
 		return (string) Settings::value( $id );
 	}
 

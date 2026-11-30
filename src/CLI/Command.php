@@ -398,6 +398,8 @@ final class Command {
 	/**
 	 * Shows or changes "Remove all data when the plugin is deleted" of this site (off = data is kept, default).
 	 *
+	 * Locked on this site (filter vcap_setting_locked), the setting is shown but never changed.
+	 *
 	 * ## OPTIONS
 	 *
 	 * [<state>]
@@ -417,6 +419,10 @@ final class Command {
 	 */
 	public function data_removal( $args = array(), $assoc_args = array() ): void {
 		$state = (string) ( $args[0] ?? 'status' );
+		if ( in_array( $state, array( 'on', 'off' ), true ) && SettingsRegistry::locked( DataRemoval::OPTION ) ) {
+			self::error( SettingsRegistry::locked_message( DataRemoval::OPTION ) . ' Nothing was changed.' ); // RV-P6-2: SET-VC-34.
+			return;
+		}
 		if ( 'off' === $state ) {
 			update_option( DataRemoval::OPTION, 'no' );
 			self::success( 'Data removal is off: deleting the plugin keeps all data.' );

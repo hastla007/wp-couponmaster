@@ -3733,7 +3733,7 @@ check( 'SET-VC-S10: WP-CLI "wp vcap data-removal on" needs --confirm with the wo
 $s27_rows = static fn( $rows, $section ) => 'delivery' === $section ? array_merge(
 	$rows,
 	array(
-		array( 'id' => 'sms_log_days', 'title' => 'SMS log', 'text' => 'Days to keep', 'link' => 'https://example.test/sms', 'replaces' => 'sms_delivery', 'render' => static function ( $row ) { echo '<input name="captain_addon_settings[voucher][sms_log_days]" value="30">'; } ),
+		array( 'id' => 'sms_log_days', 'title' => 'SMS log', 'text' => 'Days to keep', 'link' => 'https://example.test/sms', 'replaces' => 'sms_delivery', 'render' => static function ( $row ) { echo '<input id="' . esc_attr( $row['input_id'] ) . '" aria-describedby="' . esc_attr( $row['description_id'] ) . '" name="captain_addon_settings[voucher][sms_log_days]" value="30">'; } ),
 		array( 'id' => 'no_render', 'title' => 'X' ),
 		array( 'id' => 'bad_link', 'title' => 'Y', 'link' => 'http://plain.test', 'render' => '__return_true' ),
 		array( 'id' => 'other', 'section' => 'codes', 'title' => 'Z', 'render' => '__return_true' ),
@@ -3750,6 +3750,7 @@ VCAP\Admin\AddonRows::render( $s27_lines[0] );
 VCAP\Admin\AddonRows::render( $s27_lines[1] );
 $s27_html = (string) ob_get_clean();
 check( 'SET-VC-27: the row prints title, the add-on\'s own input (own name), text and link; a failing render shows a notice instead of breaking the page', str_contains( $s27_html, 'SMS log' ) && str_contains( $s27_html, 'name="captain_addon_settings[voucher][sms_log_days]"' ) && str_contains( $s27_html, 'Days to keep' ) && str_contains( $s27_html, 'https://example.test/sms' ) && str_contains( $s27_html, 'could not be shown' ) );
+check( 'RV-P5-1: the row title labels the add-on\'s main input (input_id) and the text has the id given as description_id', str_contains( $s27_html, '<label for="vcap_addon_sms_log_days">SMS log</label>' ) && str_contains( $s27_html, 'id="vcap_addon_sms_log_days" aria-describedby="vcap_addon_sms_log_days-description"' ) && str_contains( $s27_html, '<p class="description" id="vcap_addon_sms_log_days-description">' ), $s27_html );
 remove_filter( 'vcap_settings_addon_rows', $s27_rows, 10 );
 check( 'SET-VC-27: without rows the section is unchanged', array( array( 'id' => 'vcap_x' ) ) === VCAP\Admin\AddonRows::append( array( array( 'id' => 'vcap_x' ) ), 'delivery' ) );
 $s27_src = (string) file_get_contents( VCAP_PATH . 'src/Settings.php' );
@@ -6581,6 +6582,678 @@ check(
 		&& array( 'cancelled', 'refunded', 'failed' ) === VCAP\Settings::defaults()['vcap_balance_restore_statuses'] && array_keys( $od8_choices ) === array_keys( (array) $od8_opt ),
 	wp_json_encode( array( $od8_choices, $od8_set, $od8_paid, $od8_def ) )
 );
+// RV group A
+// Settings, import/export, locks and texts of the settings page (review findings of the final review phase).
+$rva_saved_opts    = $GLOBALS['vcap_test_options'];
+$rva_saved_filters = $GLOBALS['vcap_test_filters'];
+VCAP\SettingsRegistry::reset();
+VCAP\SettingsRegistry::reset_flags();
+// RV-P1-2: a stored 0 of vcap_redemption_max_failures (before OD-7) is exported as 1 and the export can be imported.
+$GLOBALS['vcap_test_options'] = array( 'vcap_redemption_max_failures' => '0' );
+$rva_p12_export = VCAP\SettingsTransfer::export();
+$rva_p12_parse  = VCAP\SettingsTransfer::parse( VCAP\SettingsTransfer::export_json() );
+$rva_p12_old    = VCAP\SettingsTransfer::parse( (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'vcap_redemption_max_failures' => 0 ) ) ) );
+$rva_p12_ttl    = VCAP\SettingsTransfer::parse( (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'vcap_redemption_ttl' => '0' ) ) ) );
+check(
+	'RV-P1-2: a stored 0 of vcap_redemption_max_failures is exported as 1 (what the shop runs on), the export (also a backup) is imported again; an older file with 0 is read as 1 with a warning; other values outside the bounds are still refused',
+	'1' === $rva_p12_export['settings']['vcap_redemption_max_failures'] && is_array( $rva_p12_parse ) && '1' === ( $rva_p12_parse['settings']['vcap_redemption_max_failures'] ?? null )
+		&& is_array( $rva_p12_old ) && '1' === $rva_p12_old['settings']['vcap_redemption_max_failures'] && 1 === count( array_filter( $rva_p12_old['warnings'], static fn( $w ) => str_contains( $w, 'vcap_redemption_max_failures is 0 in the file and is read as 1' ) ) )
+		&& is_wp_error( $rva_p12_ttl ) && 1 === VCAP\SettingsRegistry::bounded_int( 'vcap_redemption_max_failures' ),
+	wp_json_encode( array( $rva_p12_export['settings']['vcap_redemption_max_failures'], is_wp_error( $rva_p12_parse ) ? $rva_p12_parse->get_error_message() : 'ok', $rva_p12_old ) )
+);
+// RV-P1-3 / RV-P6-1: an add-on's option of type "map" (with and without a default).
+$GLOBALS['vcap_test_filters']['vcap_settings_registry'] = array(
+	array(
+		static function ( $s ) {
+			$s['rva_map']       = array( 'type' => 'map', 'default' => array(), 'section' => 'delivery' );
+			$s['rva_map_nodef'] = array( 'type' => 'map', 'section' => 'delivery' );
+			return $s;
+		},
+		1,
+	),
+);
+VCAP\SettingsRegistry::reset();
+$GLOBALS['vcap_test_options'] = array( 'rva_map' => array( 'brand' => 'Acme', 'color' => '#fff' ) );
+$rva_p13_swap    = VCAP\SettingsTransfer::diff( array( 'rva_map' => VCAP\SettingsTransfer::validate( 'rva_map', '{"brand":"#fff","color":"Acme"}' ) ) );
+$rva_p13_order   = VCAP\SettingsTransfer::diff( array( 'rva_map' => array( 'color' => '#fff', 'brand' => 'Acme' ) ) );
+$rva_p13_renamed = VCAP\SettingsTransfer::apply( array( 'rva_map' => VCAP\SettingsTransfer::validate( 'rva_map', array( 'logo' => 'Acme', 'title' => '#fff' ) ) ), VCAP\SettingsLog::VIA_CLI );
+check(
+	'RV-P1-3: type map – a change of the keys only (values swapped or keys renamed) is a change (diff, apply); the order of the keys is none; lists and tables compare as before; display() shows "key: value"',
+	isset( $rva_p13_swap['rva_map'] ) && array() === $rva_p13_order && array( 'rva_map' ) === $rva_p13_renamed && array( 'logo' => 'Acme', 'title' => '#fff' ) === get_option( 'rva_map' )
+		&& ! VCAP\SettingsTransfer::same( array( 'a' => 1 ), array( 'b' => 1 ) ) && ! VCAP\SettingsTransfer::same( array( 'a' => array( 'x' => 1 ) ), array( 'a' => array( 'y' => 1 ) ) ) && VCAP\SettingsTransfer::same( array( 'a' => 365 ), array( 'a' => '365' ) )
+		&& VCAP\SettingsTransfer::same( array( 'x', 'y' ), array( 'x', 'y' ) ) && ! VCAP\SettingsTransfer::same( array( 'x', 'y' ), array( 'y', 'x' ) ) && ! VCAP\SettingsTransfer::same( array( 'x' ), array( 'k' => 'x' ) )
+		&& 'brand: Acme, color: #fff' === VCAP\SettingsTransfer::display( array( 'brand' => 'Acme', 'color' => '#fff' ) ) && 'sms: (on: yes, days: 30)' === VCAP\SettingsTransfer::display( array( 'sms' => array( 'on' => true, 'days' => 30 ) ) )
+		&& 'a, b' === VCAP\SettingsTransfer::display( array( 'a', 'b' ) ) && 'DE 3 ✓; AT 30' === VCAP\SettingsTransfer::display( array( array( 'country' => 'DE', 'years' => 3, 'end_of_year' => true ), array( 'country' => 'AT', 'years' => 30, 'end_of_year' => false ) ) ),
+	wp_json_encode( array( $rva_p13_swap, $rva_p13_order, $rva_p13_renamed ) )
+);
+$GLOBALS['vcap_test_options'] = array();
+$rva_p61_export = VCAP\SettingsTransfer::export();
+$rva_p61_parse  = VCAP\SettingsTransfer::parse( VCAP\SettingsTransfer::export_json() );
+$rva_p61_api    = (string) file_get_contents( VCAP_PATH . 'API.md' );
+check(
+	'RV-P6-1: a map registered without a default has the default array() (export {} / []), its export is imported again; validate() reads "" and null as an empty map; API.md shows the registration with \'default\' => array()',
+	array() === VCAP\SettingsRegistry::default( 'rva_map_nodef' ) && array() === $rva_p61_export['settings']['rva_map_nodef'] && is_array( $rva_p61_parse ) && array() === $rva_p61_parse['settings']['rva_map_nodef']
+		&& array() === VCAP\SettingsTransfer::validate( 'rva_map_nodef', '' ) && array() === VCAP\SettingsTransfer::validate( 'rva_map', null ) && is_wp_error( VCAP\SettingsTransfer::validate( 'rva_map', 'text' ) )
+		&& str_contains( $rva_p61_api, "'type' => 'map', 'default' => array()" ),
+	is_wp_error( $rva_p61_parse ) ? $rva_p61_parse->get_error_message() : wp_json_encode( $rva_p61_export['settings']['rva_map_nodef'] ?? 'missing' )
+);
+unset( $GLOBALS['vcap_test_filters']['vcap_settings_registry'] );
+VCAP\SettingsRegistry::reset();
+// RV-P1-6: the prefixes of bonus and referral codes are checked on import, WP-CLI and country profiles like on the page.
+$rva_p16_bad  = VCAP\SettingsTransfer::validate( 'vcap_bonus_code_prefix', 'B&B' );
+$rva_p16_long = VCAP\SettingsTransfer::validate( 'vcap_referral_code_prefix', str_repeat( 'F', 21 ) );
+$rva_p16_file = VCAP\SettingsTransfer::parse( (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'vcap_referral_code_prefix' => 'FREUND ÄÖ' ) ) ) );
+check(
+	'RV-P1-6: vcap_bonus_code_prefix / vcap_referral_code_prefix – "B&B", umlauts or more than 20 characters are refused (no "separator" in the message), "FRIEND-" and "" are kept',
+	is_wp_error( $rva_p16_bad ) && ! str_contains( $rva_p16_bad->get_error_message(), 'separator' ) && str_contains( $rva_p16_bad->get_error_message(), 'up to 20 characters' ) && is_wp_error( $rva_p16_long ) && is_wp_error( $rva_p16_file )
+		&& 'FRIEND-' === VCAP\SettingsTransfer::validate( 'vcap_referral_code_prefix', 'FRIEND-' ) && '' === VCAP\SettingsTransfer::validate( 'vcap_bonus_code_prefix', '' ),
+	is_wp_error( $rva_p16_bad ) ? $rva_p16_bad->get_error_message() : wp_json_encode( $rva_p16_bad )
+);
+// RV-P5-2 (Settings.php part): the page check of the prefixes marks the field; only the code separator is named.
+$GLOBALS['vcap_test_options'] = array( 'vcap_bonus_code_prefix' => 'BONUS' );
+WC_Admin_Settings::$errors = array();
+$rva_p52_kept = ( new VCAP\Settings() )->sanitize_affix( 'B&B', array( 'id' => 'vcap_bonus_code_prefix', 'title' => 'Prefix of bonus codes' ) );
+( new VCAP\Settings() )->sanitize_affix( '----', array( 'id' => 'vcap_code_separator', 'title' => 'Separator' ) );
+$rva_p52_flags = VCAP\SettingsRegistry::flagged();
+$rva_p52_field = VCAP\SettingsRegistry::field( 'vcap_bonus_code_prefix', array( 'title' => 'Prefix of bonus codes', 'type' => 'text' ) );
+check(
+	'RV-P5-2: a refused prefix of bonus/referral codes keeps the stored value, flags the field (aria-invalid, message below it) and its message names no separator; the separator message still does',
+	'BONUS' === $rva_p52_kept && isset( $rva_p52_flags['vcap_bonus_code_prefix'] ) && ! str_contains( $rva_p52_flags['vcap_bonus_code_prefix'], 'separator' ) && str_contains( $rva_p52_flags['vcap_bonus_code_prefix'], 'Prefix of bonus codes "B&B" was not saved' )
+		&& str_contains( $rva_p52_flags['vcap_code_separator'] ?? '', 'separator up to 3' ) && 'true' === ( $rva_p52_field['custom_attributes']['aria-invalid'] ?? '' ) && 2 === count( WC_Admin_Settings::$errors ),
+	wp_json_encode( array( $rva_p52_flags, WC_Admin_Settings::$errors ) )
+);
+VCAP\SettingsRegistry::reset_flags();
+WC_Admin_Settings::$errors = array();
+// RV-P6-2, RV-P6-3, RV-P6-4, RV-P5-8: a site where the network administrator locked settings (SET-VC-34).
+$rva_locked = array( 'vcap_delete_on_uninstall', 'vcap_default_expiry_rule', 'vcap_redeem_page_id', 'vcap_code_length', VCAP\Counter::LOCATIONS, VCAP\Markets::EXPIRY_OPTION, VCAP\Markets::TERMS_OPTION );
+$GLOBALS['vcap_test_filters']['vcap_setting_locked'] = array( array( static fn( $locked, $option ) => in_array( $option, $GLOBALS['rva_locked_now'] ?? array(), true ) ? true : $locked, 2 ) );
+$GLOBALS['rva_locked_now']    = $rva_locked;
+$GLOBALS['vcap_test_options'] = array( 'vcap_delete_on_uninstall' => 'no' );
+$rva_cli = static function ( array $args, array $assoc = array() ): array {
+	\WP_CLI::$out = array();
+	try {
+		( new VCAP\CLI\Command() )->data_removal( $args, $assoc );
+	} catch ( RuntimeException $e ) {
+		\WP_CLI::$out[] = 'halted';
+	}
+	return \WP_CLI::$out;
+};
+$rva_p62_on  = $rva_cli( array( 'on' ), array( 'confirm' => 'DELETE' ) );
+$rva_p62_on_kept = get_option( 'vcap_delete_on_uninstall' );
+$GLOBALS['vcap_test_options']['vcap_delete_on_uninstall'] = 'yes';
+$rva_p62_off    = $rva_cli( array( 'off' ) );
+$rva_p62_status = $rva_cli( array( 'status' ) );
+$rva_p62_kept   = get_option( 'vcap_delete_on_uninstall' );
+$GLOBALS['rva_locked_now'] = array();
+$rva_p62_free   = $rva_cli( array( 'off' ) );
+$GLOBALS['rva_locked_now'] = $rva_locked;
+check(
+	'RV-P6-2: "wp vcap data-removal on|off" changes nothing while the setting is locked on this site (message of the lock, exit code 1); "status" still answers; unlocked "off" works as before',
+	'no' === $rva_p62_on_kept && 'yes' === $rva_p62_kept && str_starts_with( (string) ( $rva_p62_on[0] ?? '' ), 'error: ' ) && str_contains( (string) ( $rva_p62_off[0] ?? '' ), 'set by the network administrator' ) && in_array( 'halted', $rva_p62_off, true )
+		&& array( 'line: on' ) === $rva_p62_status && str_starts_with( (string) ( $rva_p62_free[0] ?? '' ), 'success: ' ) && 'no' === get_option( 'vcap_delete_on_uninstall' ),
+	wp_json_encode( array( $rva_p62_on, $rva_p62_off, $rva_p62_status, $rva_p62_free ) )
+);
+// RV-P6-3: onboarding – the validity question is not asked and not applied while the rule is locked; a created redeem
+// page is not selected while "vcap_redeem_page_id" is locked.
+$rva_saved_posts              = $GLOBALS['vcap_test_posts'] ?? array();
+$GLOBALS['vcap_test_options'] = array( 'vcap_default_expiry_days' => '365' );
+$rva_p63_ask    = VCAP\Admin\Onboarding::needs_validity_choice();
+$rva_p63_choose = VCAP\Admin\Onboarding::choose_validity( 'statutory' );
+$rva_p63_insert = new ReflectionMethod( VCAP\Admin\Onboarding::class, 'insert_page' );
+$rva_p63_page   = $rva_p63_insert->invoke( null, 'redeem_page' );
+$rva_p63_opts   = $GLOBALS['vcap_test_options'];
+$GLOBALS['rva_locked_now'] = array();
+$rva_p63_ask_free = VCAP\Admin\Onboarding::needs_validity_choice();
+$rva_p63_page2    = $rva_p63_insert->invoke( null, 'redeem_page' );
+$rva_p63_free     = VCAP\Admin\Onboarding::choose_validity( 'days' );
+$GLOBALS['rva_locked_now'] = $rva_locked;
+$GLOBALS['vcap_test_posts'] = $rva_saved_posts;
+$rva_p63_src = (string) file_get_contents( VCAP_PATH . 'src/Admin/Onboarding.php' );
+check(
+	'RV-P6-3: Onboarding – locked default validity rule: no question, choose_validity() changes nothing; locked redeem page setting: the created page is not selected (create_page() neither); unlocked as before',
+	false === $rva_p63_ask && false === $rva_p63_choose && ! isset( $rva_p63_opts['vcap_default_expiry_rule'] ) && ! isset( $rva_p63_opts[ VCAP\Admin\Onboarding::VALIDITY_CHOICE ] ) && $rva_p63_page > 0 && ! isset( $rva_p63_opts['vcap_redeem_page_id'] )
+		&& true === $rva_p63_ask_free && $rva_p63_page2 > 0 && $rva_p63_page2 === get_option( 'vcap_redeem_page_id' ) && true === $rva_p63_free && 'days' === get_option( 'vcap_default_expiry_rule' )
+		&& str_contains( $rva_p63_src, "if ( \$existing && 'redeem_page' === \$which && ! \\VCAP\\SettingsRegistry::locked( 'vcap_redeem_page_id' ) ) {" ),
+	wp_json_encode( array( $rva_p63_ask, $rva_p63_choose, $rva_p63_opts, $rva_p63_ask_free, $rva_p63_free ) )
+);
+// RV-P6-4: locked table fields are shown read-only (every control disabled, no empty rows, no "Add row"/"Remove").
+$GLOBALS['vcap_test_options'] = array(
+	VCAP\Counter::LOCATIONS       => "Main till\nBranch",
+	VCAP\Markets::EXPIRY_OPTION   => array( array( 'country' => 'DE', 'years' => 3, 'end_of_year' => true, 'note' => 'BGB' ) ),
+	VCAP\Markets::TERMS_OPTION    => array( array( 'country' => 'AT', 'language' => '', 'text' => 'Terms AT' ) ),
+);
+$rva_p64_controls = static fn( string $html ): int => substr_count( $html, '<input type="text"' ) + substr_count( $html, '<input type="checkbox"' ) + substr_count( $html, '<input type="number"' ) + substr_count( $html, '<select' ) + substr_count( $html, '<textarea' );
+$rva_p64_render   = static function ( callable $render, array $field ): string {
+	ob_start();
+	$render( $field );
+	return (string) ob_get_clean();
+};
+$rva_saved_pll     = $GLOBALS['vcap_test_pll'] ?? array();
+$GLOBALS['vcap_test_pll'] = array();
+$rva_p64_tills     = $rva_p64_render( array( VCAP\CounterLocations::class, 'render' ), VCAP\CounterLocations::field() );
+$rva_p64_expiry    = $rva_p64_render( array( VCAP\Admin\CountryTableField::class, 'render' ), VCAP\SettingsRegistry::field( VCAP\Markets::EXPIRY_OPTION, array( 'title' => 'Validity', 'type' => VCAP\Admin\CountryTableField::EXPIRY_TYPE ) ) );
+$rva_p64_terms     = $rva_p64_render( array( VCAP\Admin\CountryTableField::class, 'render' ), VCAP\SettingsRegistry::field( VCAP\Markets::TERMS_OPTION, array( 'title' => 'Terms', 'type' => VCAP\Admin\CountryTableField::TERMS_TYPE ) ) );
+$GLOBALS['rva_locked_now'] = array();
+$rva_p64_tills_free = $rva_p64_render( array( VCAP\CounterLocations::class, 'render' ), VCAP\CounterLocations::field() );
+$GLOBALS['rva_locked_now'] = $rva_locked;
+$GLOBALS['vcap_test_pll'] = $rva_saved_pll;
+check(
+	'RV-P6-4: locked tills table and country tables – every control disabled, only the stored rows (no empty rows, no template, no "Add row"/"Remove"), the note "Set by the network administrator." shown; unlocked the tills table keeps its empty rows',
+	$rva_p64_controls( $rva_p64_tills ) > 0 && $rva_p64_controls( $rva_p64_tills ) === substr_count( $rva_p64_tills, ' disabled>' ) && str_contains( $rva_p64_tills, 'Set by the network administrator.' ) && ! str_contains( $rva_p64_tills_free, ' disabled>' )
+		&& substr_count( $rva_p64_tills_free, '<tr>' ) === substr_count( $rva_p64_tills, '<tr>' ) + VCAP\CounterLocations::BLANK_ROWS
+		&& 4 === $rva_p64_controls( $rva_p64_expiry ) && 4 === substr_count( $rva_p64_expiry, 'disabled="disabled"' ) && 3 === $rva_p64_controls( $rva_p64_terms ) && 3 === substr_count( $rva_p64_terms, 'disabled="disabled"' )
+		&& ! str_contains( $rva_p64_expiry . $rva_p64_terms, 'vcap-row-add' ) && ! str_contains( $rva_p64_expiry . $rva_p64_terms, '<template' ) && ! str_contains( $rva_p64_expiry . $rva_p64_terms, 'vcap-row-remove' ) && ! str_contains( $rva_p64_expiry, '[submitted]' )
+		&& str_contains( $rva_p64_expiry, 'Set by the network administrator.' ),
+	$rva_p64_tills . $rva_p64_expiry
+);
+// RV-P5-8: the lock message names the field title, the option name in brackets (import, WP-CLI, country profiles).
+$rva_p58_title  = VCAP\Admin\SettingsTools::labels()['vcap_code_length'] ?? '';
+$rva_p58_msg    = VCAP\SettingsRegistry::locked_message( 'vcap_code_length' );
+$rva_p58_parsed = VCAP\SettingsTransfer::parse( (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'vcap_code_length' => '20' ) ) ) );
+check(
+	'RV-P5-8: locked_message() names the field title of the settings page with the option name in brackets (also in the import warning); a setting without a field keeps the option name',
+	'' !== $rva_p58_title && $rva_p58_title . ' (vcap_code_length) is set by the network administrator and cannot be changed on this site.' === $rva_p58_msg
+		&& is_array( $rva_p58_parsed ) && str_starts_with( (string) ( $rva_p58_parsed['warnings'][0] ?? '' ), $rva_p58_title . ' (vcap_code_length) is set' )
+		&& 'vcap_settings_backups is set by the network administrator and cannot be changed on this site.' === VCAP\SettingsRegistry::locked_message( 'vcap_settings_backups' ),
+	$rva_p58_msg
+);
+unset( $GLOBALS['vcap_test_filters']['vcap_setting_locked'], $GLOBALS['rva_locked_now'] );
+// RV-P5-10: "Confirm data removal" – switched on there is no input, so no label points to one.
+$rva_p510_render = static function ( string $state ): string {
+	$GLOBALS['vcap_test_options']['vcap_delete_on_uninstall'] = $state;
+	ob_start();
+	VCAP\Admin\DataRemoval::render( array( 'title' => 'Confirm data removal' ) );
+	return (string) ob_get_clean();
+};
+$rva_p510_on  = $rva_p510_render( 'yes' );
+$rva_p510_off = $rva_p510_render( 'no' );
+check(
+	'RV-P5-10: data removal switched on – the title is plain text (no label without its field); switched off the label points to the input',
+	! str_contains( $rva_p510_on, '<label' ) && ! str_contains( $rva_p510_on, '<input' ) && str_contains( $rva_p510_on, '<th scope="row" class="titledesc">Confirm data removal</th>' )
+		&& str_contains( $rva_p510_off, '<label for="vcap_delete_on_uninstall_confirm">Confirm data removal</label>' ) && str_contains( $rva_p510_off, 'id="vcap_delete_on_uninstall_confirm"' ),
+	$rva_p510_on
+);
+// RV-P3-3: the texts on the statutory validity follow OD-5 (applied, not legally checked – never "verified" or "by law").
+$GLOBALS['vcap_test_options'] = array();
+$rva_p33_fields = array_column( array_filter( ( new VCAP\Settings() )->fields( '' ), static fn( $f ) => isset( $f['id'] ) ), null, 'id' );
+$rva_p33_onb    = (string) file_get_contents( VCAP_PATH . 'src/Admin/Onboarding.php' );
+check(
+	'RV-P3-3: "Statutory validity per country" and the choice "Statutory default" say "applied, not legally checked" (no "verified defaults"); the onboarding question no longer says "by law"',
+	str_contains( (string) ( $rva_p33_fields[ VCAP\Markets::EXPIRY_OPTION ]['desc'] ?? '' ), 'applied, not legally checked' ) && ! str_contains( (string) ( $rva_p33_fields[ VCAP\Markets::EXPIRY_OPTION ]['desc'] ?? '' ), 'verified' )
+		&& str_contains( (string) ( $rva_p33_fields['vcap_default_expiry_rule']['options']['statutory'] ?? '' ), 'applied, not legally checked' )
+		&& ! str_contains( $rva_p33_onb, 'by law' ) && 2 === substr_count( $rva_p33_onb, 'as the statutory validity (not legally checked)' ),
+	wp_json_encode( $rva_p33_fields['vcap_default_expiry_rule']['options'] ?? null )
+);
+// RV-P5-6: plain English source texts of refunds and expiry ("written off", no "booked off" / "order rest").
+$rva_p56_src = (string) file_get_contents( VCAP_PATH . 'src/Settings.php' );
+$rva_p56_red = array_column( array_filter( ( new VCAP\Settings() )->fields( 'redemption' ), static fn( $f ) => isset( $f['id'] ) ), null, 'id' );
+check(
+	'RV-P5-6: "Expired vouchers" says "remaining value written off", the block note "writing off an expired value is income"; the refund switch is "Refund below a promotion threshold after its bonus was used" with "remaining order total minus the bonus already used"',
+	str_contains( (string) ( $rva_p33_fields['vcap_expiry_behaviour']['options']['expires'] ?? $rva_p56_red['vcap_expiry_behaviour']['options']['expires'] ?? '' ), 'remaining value written off' )
+		&& ! str_contains( $rva_p56_src, 'booked off' ) && ! str_contains( $rva_p56_src, 'booking off' ) && ! str_contains( $rva_p56_src, 'order rest minus used bonus' ) && ! str_contains( $rva_p56_src, 'Refund below a used bonus' )
+		&& str_contains( $rva_p56_src, 'writing off an expired value is income' ) && str_contains( $rva_p56_src, "'Refund below a promotion threshold after its bonus was used'" ) && str_contains( $rva_p56_src, 'remaining order total minus the bonus already used' )
+);
+// RV-P6-6: "Shop currency only" is read on every cart check – stored autoloaded like the other request settings.
+$GLOBALS['vcap_test_options']  = array();
+$rva_p66_stored = VCAP\Settings::store_request_defaults();
+check(
+	'RV-P6-6: vcap_vouchers_shop_currency_only is one of Settings::REQUEST_SETTINGS – its default "no" is stored autoloaded on installation/upgrade',
+	in_array( VCAP\VoucherCurrency::OPTION, VCAP\Settings::REQUEST_SETTINGS, true ) && in_array( VCAP\VoucherCurrency::OPTION, $rva_p66_stored, true ) && 'no' === get_option( VCAP\VoucherCurrency::OPTION ) && 'yes' === ( $GLOBALS['vcap_test_autoload'][ VCAP\VoucherCurrency::OPTION ] ?? null ),
+	wp_json_encode( $rva_p66_stored )
+);
+$GLOBALS['vcap_test_options'] = $rva_saved_opts;
+$GLOBALS['vcap_test_filters'] = $rva_saved_filters;
+VCAP\SettingsRegistry::reset();
+VCAP\SettingsRegistry::reset_flags();
+// RV group B
+// Voucher numbers (RV-P1-1, RV-P1-5, RV-P5-2, RV-P5-9), legal texts (RV-P1-4, RV-P3-6, RV-P5-2) and the accounting export
+// (RV-P3-1, RV-P3-2, RV-P3-4, RV-P3-5).
+/** Database of the RV-P1-1 checks: counters, voucher numbers, transactions, the uniqueness query and GREATEST(). */
+final class VCAP_RVB_Wpdb {
+	public array $counters = array();
+	public array $numbers  = array();
+	public string $prefix  = 'wp_';
+	public string $options = 'wp_options';
+	public string $last_error = '';
+	public array $log      = array();
+	private int $last_id   = 0;
+	private ?array $snapshot = null;
+	public function prepare( $query, ...$args ) {
+		$args = isset( $args[0] ) && is_array( $args[0] ) ? $args[0] : $args;
+		return vsprintf( str_replace( array( '%d', '%s', '%i' ), array( '%d', "'%s'", '%s' ), $query ), $args );
+	}
+	public function suppress_errors( $s = true ) { return false; }
+	public function query( $q ) {
+		$this->log[] = $q;
+		if ( 'START TRANSACTION' === $q ) {
+			$this->snapshot = $this->counters;
+		} elseif ( 'ROLLBACK' === $q ) {
+			$this->counters = $this->snapshot ?? $this->counters;
+		} elseif ( preg_match( "/^INSERT IGNORE INTO wp_options .* VALUES \('([a-z0-9_]+)', '0', 'off'\)$/", $q, $m ) ) {
+			$this->counters[ $m[1] ] = $this->counters[ $m[1] ] ?? 0;
+		} elseif ( preg_match( "/LAST_INSERT_ID\(CAST\(option_value AS UNSIGNED\) \+ 1\) WHERE option_name = '([a-z0-9_]+)'$/", $q, $m ) ) {
+			if ( ! isset( $this->counters[ $m[1] ] ) ) {
+				return 0;
+			}
+			$this->last_id = ++$this->counters[ $m[1] ];
+		} elseif ( preg_match( "/GREATEST\(CAST\(option_value AS UNSIGNED\), (\d+)\) WHERE option_name = '([a-z0-9_]+)'$/", $q, $m ) ) {
+			$this->counters[ $m[2] ] = max( (int) ( $this->counters[ $m[2] ] ?? 0 ), (int) $m[1] );
+		} elseif ( preg_match( "/^UPDATE wp_vcap_vouchers SET voucher_number = '([^']*)' WHERE id = (\d+) AND voucher_number = ''$/", $q, $m ) ) {
+			if ( '' !== ( $this->numbers[ (int) $m[2] ] ?? '' ) ) {
+				return 0;
+			}
+			$this->numbers[ (int) $m[2] ] = $m[1];
+		}
+		return 1;
+	}
+	public function get_var( $q ) {
+		$this->log[] = $q;
+		if ( 'SELECT LAST_INSERT_ID()' === $q ) {
+			return (string) $this->last_id;
+		}
+		if ( str_starts_with( $q, 'SHOW COLUMNS FROM wp_vcap_vouchers' ) ) {
+			return 'voucher_number';
+		}
+		if ( preg_match( "/^SELECT option_value FROM wp_options WHERE option_name = '([a-z0-9_]+)'$/", $q, $m ) ) {
+			return isset( $this->counters[ $m[1] ] ) ? (string) $this->counters[ $m[1] ] : null;
+		}
+		if ( preg_match( "/^SELECT id FROM wp_vcap_vouchers WHERE voucher_number = '([^']*)' AND id <> (\d+) LIMIT 1$/", $q, $m ) ) {
+			foreach ( $this->numbers as $id => $number ) {
+				if ( $number === $m[1] && $id !== (int) $m[2] ) {
+					return (string) $id;
+				}
+			}
+		}
+		return null;
+	}
+	public function get_row( $q, $o = null ) { return null; }
+	public function get_results( $q, $o = null ) { return array(); }
+	public function get_col( $q, $i = 0 ) { return array(); }
+}
+$rvb_saved_opts    = $GLOBALS['vcap_test_options'];
+$rvb_saved_filters = $GLOBALS['vcap_test_filters'] ?? array();
+$rvb_saved_wpdb    = $GLOBALS['wpdb'] ?? null;
+$rvb_ready_prop    = new ReflectionProperty( VCAP\Install::class, 'voucher_number' );
+$rvb_saved_ready   = $rvb_ready_prop->getValue();
+$rvb_ready_prop->setValue( null, array() );
+$rvb_db          = new VCAP_RVB_Wpdb();
+$GLOBALS['wpdb'] = $rvb_db;
+VCAP\Db::reset();
+VCAP\SettingsRegistry::reset();
+VCAP\SettingsRegistry::reset_flags();
+$GLOBALS['vcap_test_options'] = array( 'vcap_db_version' => '1.9.0', 'vcap_voucher_number_enabled' => 'yes', 'vcap_voucher_number_reset' => 'yearly' );
+$rvb_year = VCAP\VoucherNumber::year_of( null );
+$rvb_make = static function ( int $id ): Voucher {
+	$v             = new Voucher();
+	$v->id         = $id;
+	$v->type       = 'voucher';
+	$v->created_at = gmdate( 'Y-m-d H:i:s' );
+	return $v;
+};
+$rvb_num  = static fn( int $n ): string => sprintf( '%04d-%05d', $rvb_year, $n );
+$rvb_got  = array( VCAP\VoucherNumber::assign( $rvb_make( 1 ) ), VCAP\VoucherNumber::assign( $rvb_make( 2 ) ), VCAP\VoucherNumber::assign( $rvb_make( 3 ) ) );
+// The settings page, an import, WP-CLI or a reset change the option: update_option_/add_option_/delete_option_ fire.
+$GLOBALS['vcap_test_options']['vcap_voucher_number_reset'] = 'never';
+VCAP\VoucherNumber::carry_counter();
+$rvb_got[] = VCAP\VoucherNumber::assign( $rvb_make( 4 ) );
+$rvb_got[] = VCAP\VoucherNumber::assign( $rvb_make( 5 ) );
+unset( $GLOBALS['vcap_test_options']['vcap_voucher_number_reset'] ); // Reset: deleted, the default "yearly" applies.
+VCAP\VoucherNumber::carry_counter();
+$rvb_got[] = VCAP\VoucherNumber::assign( $rvb_make( 6 ) );
+$GLOBALS['vcap_test_filters'] = array();
+VCAP\VoucherNumber::register();
+$rvb_hooks = array_keys( array_filter( $GLOBALS['vcap_test_filters'], static fn( $l ) => array( VCAP\VoucherNumber::class, 'carry_counter' ) === $l[0][0] ) );
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+$rvb_plugin = (string) file_get_contents( VCAP_PATH . 'src/Plugin.php' );
+check(
+	'RV-P1-1: switching "Start again at 1" yearly → never → yearly (page, import, WP-CLI, reset: hooks on add_/update_/delete_option) carries the count over – {year}-{number} never gives a number twice',
+	array( $rvb_num( 1 ), $rvb_num( 2 ), $rvb_num( 3 ), $rvb_num( 4 ), $rvb_num( 5 ), $rvb_num( 6 ) ) === $rvb_got && 6 === count( array_unique( $rvb_db->numbers ) )
+		&& array( 'add_option_vcap_voucher_number_reset', 'update_option_vcap_voucher_number_reset', 'delete_option_vcap_voucher_number_reset' ) === $rvb_hooks
+		&& str_contains( $rvb_plugin, 'VoucherNumber::register();' ),
+	wp_json_encode( array( $rvb_got, $rvb_hooks ) )
+);
+// Without the carry-over (counter changed past the hooks, pattern changed back): a number that exists is skipped.
+$rvb_db->counters = array();
+$GLOBALS['vcap_test_options']['vcap_voucher_number_reset'] = 'never';
+$rvb_skip = VCAP\VoucherNumber::assign( $rvb_make( 7 ) );
+$rvb_seq  = $rvb_db->counters['vcap_voucher_number_seq'] ?? 0;
+add_filter( 'vcap_voucher_number', static fn() => $rvb_num( 1 ) ); // A filter that keeps giving a number in use.
+$rvb_taken = VCAP\VoucherNumber::assign( $rvb_make( 8 ) );
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+check(
+	'RV-P1-1: assign() never stores a number another voucher has – it takes the next counter value (here 7 after six numbers in use); a filter that always returns a taken number gives no number and the counter is rolled back',
+	$rvb_num( 7 ) === $rvb_skip && 7 === $rvb_seq && '' === $rvb_taken && ! isset( $rvb_db->numbers[8] ) && 7 === $rvb_db->counters['vcap_voucher_number_seq']
+		&& count( $rvb_db->numbers ) === count( array_unique( $rvb_db->numbers ) ),
+	wp_json_encode( array( $rvb_skip, $rvb_seq, $rvb_taken, $rvb_db->counters ) )
+);
+$GLOBALS['wpdb'] = $rvb_saved_wpdb;
+VCAP\Db::reset();
+$rvb_ready_prop->setValue( null, $rvb_saved_ready );
+
+// RV-P1-5: DATEV "Belegfeld 2" keeps the end of the voucher number (where the counter is).
+$rvb_jrow  = array( 'created_at' => '2026-11-14 10:00:00', 'code' => 'ABC', 'type' => 'giftcard', 'currency' => 'EUR', 'event' => 'redeemed', 'amount' => 5, 'balance_after' => 10, 'order_id' => 0, 'till' => '', 'receipt' => '', 'note' => '', 'voucher_id' => 0 );
+$rvb_dcfg  = array( 'voucher_number' => true, 'liability' => '3272', 'clearing' => '1360', 'income' => '2700' );
+$rvb_doc2  = array();
+foreach ( array( 'GS-2026-00001', 'GS-2026-00009', '2026-00042' ) as $rvb_n ) {
+	$rvb_doc2[] = VCAP\DatevExport::booking( array( 'voucher_number' => $rvb_n ) + $rvb_jrow, $rvb_dcfg )[11] ?? null;
+}
+check(
+	'RV-P1-5: DATEV "Belegfeld 2" holds the last 12 characters of a longer voucher number (GS-2026-00001 and -00009 stay apart), a short one in full',
+	array( 'S-2026-00001', 'S-2026-00009', '2026-00042' ) === $rvb_doc2,
+	wp_json_encode( $rvb_doc2 )
+);
+
+// RV-P1-4, RV-P5-2: links of "Issuer and legal texts" use the raw value (keeps %xx); refused values mark the field.
+$GLOBALS['vcap_test_options'] = array( 'vcap_voucher_number_pattern' => 'R-{number}' );
+$GLOBALS['vcap_test_filters'] = array();
+VCAP\LegalInfo::register_sanitizers();
+$rvb_url_args = $GLOBALS['vcap_test_filters']['woocommerce_admin_settings_sanitize_option_vcap_terms_url'][0][1] ?? 0;
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+$rvb_field  = array( 'id' => 'vcap_terms_url', 'title' => 'Terms and conditions (link)' );
+$rvb_greek  = VCAP\LegalInfo::sanitize_url_option( 'https://shop.gr//', $rvb_field, 'https://shop.gr/%CF%8C%CF%81%CE%BF%CE%B9/' );
+$rvb_plain  = VCAP\LegalInfo::sanitize_url_option( 'http://shop.test/agb/', $rvb_field );
+$rvb_errors = count( WC_Admin_Settings::$errors );
+$rvb_bad    = VCAP\LegalInfo::sanitize_url_option( 'ftp://x', $rvb_field, 'ftp://x' );
+$rvb_errors = count( WC_Admin_Settings::$errors ) - $rvb_errors;
+$rvb_vn_bad = VCAP\VoucherNumber::sanitize_setting( 'X {number}', array( 'id' => 'vcap_voucher_number_pattern' ) );
+$rvb_vn_pre = VCAP\VoucherNumber::sanitize_setting( 'B&B', array( 'id' => 'vcap_voucher_number_prefix' ) );
+$rvb_flags  = VCAP\SettingsRegistry::flagged();
+check(
+	'RV-P1-4: a link with percent-encoded characters (e.g. Greek letters) is stored as entered – the sanitizer takes WooCommerce\'s raw value (3 arguments), not the text-cleaned one; http:// is kept',
+	'https://shop.gr/%CF%8C%CF%81%CE%BF%CE%B9/' === $rvb_greek && 3 === $rvb_url_args && 'http://shop.test/agb/' === $rvb_plain,
+	wp_json_encode( array( $rvb_greek, $rvb_url_args, $rvb_plain ) )
+);
+check(
+	'RV-P5-2: a refused legal link, voucher number pattern or prefix is reported and its field marked (SettingsRegistry::flag); the link message names "http:// or https://"',
+	null === $rvb_bad && 1 === $rvb_errors && str_contains( $rvb_flags['vcap_terms_url'] ?? '', 'http:// or https://' )
+		&& 'R-{number}' === $rvb_vn_bad && str_contains( $rvb_flags['vcap_voucher_number_pattern'] ?? '', '"X {number}"' )
+		&& '' === $rvb_vn_pre && str_contains( $rvb_flags['vcap_voucher_number_prefix'] ?? '', '"B&B"' ),
+	wp_json_encode( $rvb_flags )
+);
+VCAP\SettingsRegistry::reset_flags();
+
+// RV-P3-6: {terms_url} falls back to the WooCommerce terms page only while it is published.
+$GLOBALS['vcap_test_options']    = array();
+$GLOBALS['vcap_test_terms_page'] = 5; // get_post_status() of the stubs: false (not published).
+$rvb_terms_src = (string) file_get_contents( VCAP_PATH . 'src/LegalInfo.php' );
+check(
+	'RV-P3-6: {terms_url} and the placeholder of the field use the WooCommerce terms page only when it is published (a draft or trashed page gives no link)',
+	'' === VCAP\LegalInfo::terms_url() && '' === VCAP\LegalInfo::terms_page_url()
+		&& str_contains( $rvb_terms_src, "'publish' === get_post_status( \$page )" ) && str_contains( $rvb_terms_src, '$terms   = self::terms_page_url();' )
+);
+$GLOBALS['vcap_test_terms_page'] = 0;
+
+// RV-P3-1: the DATEV block shows automatically only for DATEV numbers, not for the general accounts.
+$GLOBALS['vcap_test_options'] = array( 'woocommerce_default_country' => 'AT', 'vcap_datev_liability_account' => '3500', 'vcap_datev_clearing_account' => '1360', 'vcap_datev_income_account' => '4800', 'vcap_journal_account_columns' => 'yes' );
+$rvb_show = array( VCAP\AccountingExport::show_datev(), array() === VCAP\DatevExport::settings_fields() );
+$GLOBALS['vcap_test_options']['vcap_datev_client'] = '99';
+$rvb_show[] = VCAP\AccountingExport::show_datev();
+check(
+	'RV-P3-1: an AT shop with only the three accounts and the journal columns does not see the DATEV block; a saved DATEV client number shows it',
+	array( false, true, true ) === $rvb_show,
+	wp_json_encode( $rvb_show )
+);
+
+// RV-P3-2: the automatic field separator follows the decimal separator in use (de_DE in the stubs).
+$rvb_csv = array();
+foreach ( array( array( '', '' ), array( '', '.' ), array( '', ',' ), array( ';', '.' ), array( 'tab', ',' ) ) as $rvb_c ) {
+	$GLOBALS['vcap_test_options'] = array( 'vcap_csv_separator' => $rvb_c[0], 'vcap_csv_decimal' => $rvb_c[1] );
+	VCAP\Csv::reset();
+	$rvb_csv[] = implode( '', VCAP\Csv::format() );
+}
+VCAP\Csv::reset();
+check(
+	'RV-P3-2: automatic CSV separator – ";" with a decimal comma, "," with a decimal point, also when the decimal separator is chosen (no "12,50" split by a comma separator); a chosen separator stays',
+	array( ';,', ',.', ';,', ';.', "\t," ) === $rvb_csv,
+	wp_json_encode( $rvb_csv )
+);
+
+// RV-P3-4: the financial year start must be a real MMDD (not 0229), on the page and on import/WP-CLI.
+$GLOBALS['vcap_test_options'] = array( 'vcap_datev_fy_start' => '0229' );
+$rvb_fy_stored = array( VCAP\AccountingExport::fy_start(), VCAP\DatevExport::financial_year_start( '2025-05-01', VCAP\AccountingExport::fy_start() ), VCAP\SettingsTransfer::stored( 'vcap_datev_fy_start' ) );
+$rvb_fy_field  = array( 'id' => 'vcap_datev_fy_start', 'title' => 'Start of the financial year (MMDD)' );
+$rvb_fy_errors = count( WC_Admin_Settings::$errors );
+$rvb_fy_page   = array( VCAP\AccountingExport::sanitize_fy_start( '0229', $rvb_fy_field ), VCAP\AccountingExport::sanitize_fy_start( '1340', $rvb_fy_field ), VCAP\AccountingExport::sanitize_fy_start( ' 0701 ', $rvb_fy_field ), VCAP\AccountingExport::sanitize_fy_start( '', $rvb_fy_field ) );
+$rvb_fy_flag   = VCAP\SettingsRegistry::flagged()['vcap_datev_fy_start'] ?? '';
+VCAP\SettingsRegistry::reset_flags();
+VCAP\AccountingExport::register();
+$rvb_fy_import = array_map( static fn( $v ) => VCAP\SettingsTransfer::validate( 'vcap_datev_fy_start', $v ), array( '0229', 'abc', '1340', '0701', '' ) );
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+check(
+	'RV-P3-4: 29 February and invalid dates are no financial year start – a stored 0229 counts as 0101 (no 20250229 in the DATEV header) and is exported as 0101 (the file can be imported again); the page refuses them with a message at the field and keeps the stored value; import and WP-CLI refuse them (filter vcap_settings_validate_value); valid and empty values pass',
+	array( '0101', '20250101', '0101' ) === $rvb_fy_stored && ! VCAP\AccountingExport::valid_fy_start( '0229' ) && VCAP\AccountingExport::valid_fy_start( '0228' )
+		&& array( null, null, '0701', '' ) === $rvb_fy_page && $rvb_fy_errors + 2 === count( WC_Admin_Settings::$errors ) && str_contains( $rvb_fy_flag, '"1340"' )
+		&& is_wp_error( $rvb_fy_import[0] ) && is_wp_error( $rvb_fy_import[1] ) && is_wp_error( $rvb_fy_import[2] ) && '0701' === $rvb_fy_import[3] && '' === $rvb_fy_import[4]
+		&& str_contains( $rvb_plugin, 'AccountingExport::register();' ),
+	wp_json_encode( array( $rvb_fy_stored, $rvb_fy_page, $rvb_fy_import ) )
+);
+
+// RV-P3-5: the column "Date" of the liability CSV follows the CSV date format like "Issued" and "Expires".
+$rvb_lrow  = array( 'code' => 'ABC', 'type' => 'giftcard', 'currency' => 'EUR', 'issued' => '2026-01-10 10:00:00', 'expires' => '2029-12-31 22:59:59', 'order_id' => 0, 'outstanding' => 12.5, 'decimals' => 2, 'expired' => false, 'sold' => true );
+$GLOBALS['vcap_test_options'] = array( 'vcap_csv_date_format' => 'd.m.Y' );
+$rvb_lline = VCAP\Ledger::liability_line( $rvb_lrow, '2026-11-30' );
+$GLOBALS['vcap_test_options'] = array();
+$rvb_ldef  = VCAP\Ledger::liability_line( $rvb_lrow, '2026-11-30' );
+check(
+	'RV-P3-5: liability CSV – "Date" in the chosen CSV date format (30.11.2026 like "Issued" 10.01.2026 11:00), the default stays 2026-11-30',
+	'30.11.2026' === $rvb_lline[0] && '10.01.2026 11:00' === $rvb_lline[4] && '31.12.2029' === $rvb_lline[5] && '2026-11-30' === $rvb_ldef[0] && '2026-11-30' === VCAP\Csv::day( '2026-11-30' ) && 'x' === VCAP\Csv::day( 'x' ),
+	wp_json_encode( array( $rvb_lline, $rvb_ldef ) )
+);
+
+// RV-P5-9: the voucher number in the overview of the voucher page and in the search label.
+$rvb_admin = (string) file_get_contents( VCAP_PATH . 'src/Admin/VoucherAdmin.php' );
+check(
+	'RV-P5-9: the voucher page shows "Voucher no." in its overview when the voucher has a number; the search field names the voucher number while numbers are given',
+	str_contains( $rvb_admin, "<?php if ( '' !== \$v->voucher_number ) : // RV-P5-9" ) && str_contains( $rvb_admin, "esc_html_e( 'Voucher no.', 'voucher-captain' ); ?></th><td><?php echo esc_html( \$v->voucher_number ); ?>" )
+		&& str_contains( $rvb_admin, "__( 'Search code, voucher no., email, name, order', 'voucher-captain' )" )
+);
+$GLOBALS['vcap_test_options'] = $rvb_saved_opts;
+$GLOBALS['vcap_test_filters'] = $rvb_saved_filters;
+VCAP\SettingsRegistry::reset();
+VCAP\SettingsRegistry::reset_flags();
+VCAP\Csv::reset();
+// RV group C
+// RV group C: expiry behaviour in retention, delivery and reminders; staff extension limit; consent mark; data export;
+// usability of the consent and currency texts.
+echo "RV group C: expiry behaviour, staff extension, consent, export, texts\n";
+$rvc_opts    = $GLOBALS['vcap_test_options'] ?? array();
+$rvc_filters = $GLOBALS['vcap_test_filters'] ?? array();
+$rvc_users   = $GLOBALS['vcap_test_users'] ?? array();
+$rvc_wpdb    = $GLOBALS['wpdb'] ?? null;
+$rvc_set     = static function ( array $values ): void {
+	foreach ( $values as $k => $v ) {
+		if ( null === $v ) {
+			unset( $GLOBALS['vcap_test_options'][ $k ] );
+		} else {
+			$GLOBALS['vcap_test_options'][ $k ] = $v;
+		}
+	}
+};
+$rvc_src = static fn( string $file ): string => (string) file_get_contents( VCAP_PATH . $file );
+// RV-P2-2: retention counts "expired N days ago" from the end under the expiry behaviour.
+$GLOBALS['wpdb'] = new VCAP_Test_Wpdb();
+$rvc_repo        = new VCAP\VoucherRepository();
+$rvc_anon        = static function ( string $behaviour ) use ( $rvc_repo, $rvc_set ): string {
+	$rvc_set( array( 'vcap_expiry_behaviour' => $behaviour ) );
+	$GLOBALS['wpdb']->log = array();
+	$rvc_repo->anonymise_older_than( 30 );
+	foreach ( $GLOBALS['wpdb']->log as $q ) {
+		if ( preg_match( "/WHERE v\\.expires_at < '([^']+)'/", $q, $m ) ) {
+			return $m[1];
+		}
+	}
+	return '';
+};
+$rvc_cut = array( $rvc_anon( 'expires' ), $rvc_anon( 'grace' ), $rvc_anon( 'never' ) );
+check(
+	'RV-P2-2: retention anonymises by expiry date only when the voucher really ended – "expires": 30 days after the date, "grace" (30 days): 30 days after the grace period, "never": never by date (status branch unchanged)',
+	abs( strtotime( $rvc_cut[0] . ' UTC' ) - ( time() - 30 * DAY_IN_SECONDS ) ) < 10 && abs( strtotime( $rvc_cut[1] . ' UTC' ) - ( time() - 60 * DAY_IN_SECONDS ) ) < 2 * HOUR_IN_SECONDS + 10 && '1000-01-01 00:00:00' === $rvc_cut[2]
+		&& str_contains( $rvc_src( 'src/VoucherRepository.php' ), '$expiry_cutoff = ExpiryPolicy::sql_cutoff( $cutoff );' ) && 4 === substr_count( $rvc_src( 'src/VoucherRepository.php' ), '$expiry_cutoff' ) - 1,
+	json_encode( $rvc_cut )
+);
+// RV-P2-4: grace and extension days are calendar days in the shop's time zone (stub: Europe/Vienna).
+$rvc_set( array( 'vcap_expiry_behaviour' => 'grace', 'vcap_expiry_grace_days' => '30' ) );
+$rvc_end    = VCAP\ExpiryPolicy::ends_at( '2090-03-20 22:59:59' ); // 20.03.2090 23:59:59 CET.
+$rvc_cutoff = VCAP\ExpiryPolicy::sql_cutoff( '2090-04-19 21:59:59' );
+$rvc_set( array( 'vcap_expiry_behaviour' => null, 'vcap_expiry_staff_extension_days' => '30' ) );
+$rvc_v             = new Voucher();
+$rvc_v->expires_at = '2090-03-20 22:59:59';
+$rvc_limit         = VCAP\ExpiryPolicy::staff_extension_limit( $rvc_v );
+check(
+	'RV-P2-4: across the change to summer time the grace period ends on the same local time 30 calendar days later (19.04.2090 23:59:59 CEST, not 20.04. 00:59:59); the query cutoff is its inverse; the staff limit ends at 23:59:59 local of the 30th day',
+	'2090-04-19 21:59:59' === gmdate( 'Y-m-d H:i:s', (int) $rvc_end ) && '2090-03-20 22:59:59' === $rvc_cutoff && '2090-04-19 21:59:59' === gmdate( 'Y-m-d H:i:s', (int) $rvc_limit ),
+	json_encode( array( gmdate( 'Y-m-d H:i:s', (int) $rvc_end ), $rvc_cutoff, gmdate( 'Y-m-d H:i:s', (int) $rvc_limit ) ) )
+);
+// RV-P4-1: the limit counts from the date before the first change by hand (history), over all steps together.
+$GLOBALS['wpdb']->log     = array();
+$GLOBALS['wpdb']->answers = array(
+	"/event = 'edited'/" => array(
+		VCAP\Note::make( 'edited', array( (string) wp_json_encode( array( 'expires_at' => array( '', '2090-01-10' ) ) ) ) ), // Gave a date: no "from".
+		VCAP\Note::make( 'validity_extended', array( '2090-03-20', '2090-04-15' ) ),
+		VCAP\Note::make( 'edited', array( (string) wp_json_encode( array( 'expires_at' => array( '2090-04-15', '2090-04-19' ) ) ) ) ),
+	),
+);
+$rvc_v->id         = 77;
+$rvc_v->expires_at = '2090-04-19 21:59:59'; // Already extended twice by hand.
+$rvc_base          = VCAP\ExpiryPolicy::staff_extension_base( $rvc_v );
+$rvc_steps         = array(
+	VCAP\ExpiryPolicy::staff_may_set( $rvc_v, '2090-04-19 21:59:59' ), // Kept: allowed.
+	VCAP\ExpiryPolicy::staff_may_set( $rvc_v, '2090-05-01 21:59:59' ), // 42 days after the original date: refused (per step it would be 12).
+	VCAP\ExpiryPolicy::staff_may_set( $rvc_v, '2090-04-01 21:59:59' ), // Shortened: allowed.
+);
+$rvc_query         = (string) end( $GLOBALS['wpdb']->log );
+$GLOBALS['wpdb']->answers = array();
+$rvc_nohistory     = VCAP\ExpiryPolicy::staff_extension_base( $rvc_v );
+$rvc_x6            = $rvc_src( 'src/ExpiryPolicy.php' );
+check(
+	'RV-P4-1: staff extension limit – counted from the expiry before the first change by hand (oldest edit/"Extend validity" entry with a "from" date), so repeated steps cannot go further; without history the current date; users with manage_woocommerce are not limited; help text says so',
+	'2090-03-20 22:59:59' === $rvc_base && array( true, false, true ) === $rvc_steps && '2090-04-19 21:59:59' === $rvc_nohistory
+		&& str_contains( $rvc_query, 'ORDER BY id ASC' ) && str_contains( $rvc_query, 'voucher_id = 77' ) && str_contains( $rvc_query, 'validity\\_extended' )
+		&& str_contains( $rvc_x6, "if ( \$days <= 0 || current_user_can( 'manage_woocommerce' ) ) {" )
+		&& str_contains( $rvc_src( 'src/Settings.php' ), 'counted from its original expiry date (before the first change by hand) or today, whichever is later, for all changes together. Users who may manage WooCommerce (and so change this setting) are not limited.' ),
+	json_encode( array( $rvc_base, $rvc_steps, $rvc_nohistory, $rvc_query ) )
+);
+// RV-P5-4: the number of days with the right plural.
+$rvc_v->id         = 0;
+$rvc_v->expires_at = '2090-03-20 22:59:59';
+$rvc_set( array( 'vcap_expiry_staff_extension_days' => '1' ) );
+$rvc_one = array( VCAP\Admin\VoucherAdmin::extension_days_text(), VCAP\Admin\VoucherAdmin::extension_limit_message( $rvc_v ) );
+$rvc_set( array( 'vcap_expiry_staff_extension_days' => '30' ) );
+$rvc_many = VCAP\Admin\VoucherAdmin::extension_days_text();
+$rvc_set( array( 'vcap_expiry_staff_extension_days' => null ) );
+check(
+	'RV-P5-4: the extension limit says "1 day" / "30 days" (_n()) in the edit message and the bulk action',
+	'1 day' === $rvc_one[0] && str_starts_with( $rvc_one[1], 'Staff may extend a validity by at most 1 day from its original expiry date or today' ) && '30 days' === $rvc_many
+		&& str_contains( $rvc_src( 'src/Admin/VoucherAdmin.php' ), "staff may extend a validity by at most %2\$s from its original expiry date or today.'" ) && ! str_contains( $rvc_src( 'src/Admin/VoucherAdmin.php' ), 'at most %2$d days' ),
+	json_encode( array( $rvc_one, $rvc_many ) )
+);
+// RV-P2-5: delivery follows the expiry behaviour (latest delivery date, bundling).
+$rvc_bundle = new ReflectionMethod( VCAP\Delivery::class, 'bundle_candidate' );
+$rvc_bv                = new Voucher();
+$rvc_bv->order_item_id = 5;
+$rvc_bv->status        = Voucher::STATUS_ACTIVE;
+$rvc_bv->expires_at    = gmdate( 'Y-m-d H:i:s', time() - 5 * DAY_IN_SECONDS );
+$rvc_deliv             = array();
+foreach ( array( 'expires', 'grace', 'never' ) as $rvc_b ) {
+	$rvc_set( array( 'vcap_expiry_behaviour' => $rvc_b ) );
+	$rvc_deliv[ $rvc_b ] = array( VCAP\Delivery::latest_date_for( '2090-03-20 22:59:59', array() ), $rvc_bundle->invoke( null, $rvc_bv ) );
+}
+$rvc_set( array( 'vcap_expiry_behaviour' => null ) );
+check(
+	'RV-P2-5: latest delivery date and bundling follow the expiry behaviour – "expires": the printed date, bundle refused after it; "grace": the end of the grace period, still bundled; "never": no limit, still bundled; the product page and the customer\'s change of date use it',
+	array( '2090-03-20', false ) === $rvc_deliv['expires'] && array( '2090-04-19', true ) === $rvc_deliv['grace'] && array( null, true ) === $rvc_deliv['never']
+		&& str_contains( $rvc_src( 'src/Delivery.php' ), 'return $expiry ? self::latest_date_for( $expiry, $config ) : null;' ) && str_contains( $rvc_src( 'src/Downloads.php' ), 'Delivery::latest_date_for( $voucher->expires_at, $config )' ),
+	json_encode( $rvc_deliv )
+);
+// RV-P2-6: the bulk reminder skips vouchers past their date (grace period).
+$rvc_admin = $rvc_src( 'src/Admin/VoucherAdmin.php' );
+check(
+	'RV-P2-6: bulk action "Send expiry reminder" skips a voucher whose printed date has passed (grace period) and says so',
+	str_contains( $rvc_admin, "Voucher::STATUS_ACTIVE === \$v->status && ! \\VCAP\\ExpiryPolicy::date_passed( \$v->expires_at ) && 'credit' !== \$v->type" )
+		&& str_contains( $rvc_admin, 'it does not expire, its expiry date has passed, it is not active' )
+);
+// RV-P4-3: only the marked built-in consent counts; an own field "consent" is renamed by the upgrade.
+$rvc_own     = array( 'consent' => array( 'label' => 'Consent', 'value' => 'Max Mustermann, Berlin' ) );
+$rvc_builtin = array( 'consent' => array( 'label' => 'Terms read', 'value' => 'Yes', 'builtin' => true ) );
+$rvc_stamped = VCAP\Consent::stamp( $rvc_own, 1795000000 );
+$rvc_renamed = VCAP\Install::rename_consent_fields(
+	array(
+		array( 'key' => 'company', 'label' => 'Company' ),
+		array( 'key' => 'consent', 'label' => 'Consent' ),
+		array( 'key' => 'consent_2', 'label' => 'Other' ),
+	)
+);
+check(
+	'RV-P4-3: an own field "consent" (field group before 1.3.0) is no consent – not stamped, of() null, nothing kept on erasure, exported as a plain field; the built-in field carries "builtin" from its definition; the upgrade renames the group field (consent_3 when consent_2 is taken)',
+	! isset( $rvc_stamped['consent']['given_at'] ) && null === VCAP\Consent::of( $rvc_own ) && array() === VCAP\Consent::retained( $rvc_own ) && array() === VCAP\Privacy::erased_fields( $rvc_own, 'recipient' )
+		&& isset( VCAP\Consent::stamp( $rvc_builtin, 1795000000 )['consent']['given_at'] ) && null !== VCAP\Consent::of( $rvc_builtin ) && true === VCAP\Consent::retained( $rvc_builtin )['consent']['builtin']
+		&& true === VCAP\Consent::definition()['builtin'] && array( 'company', 'consent_3', 'consent_2' ) === array_column( $rvc_renamed, 'key' ) && 'Consent' === $rvc_renamed[1]['label']
+		&& str_contains( $rvc_src( 'src/Install.php' ), "self::\$voucher_number = array();\n\t\tself::rename_consent_group_fields();" )
+		&& str_contains( $rvc_src( 'src/Fields.php' ), "if ( Consent::KEY === (string) \$key && ! empty( \$field['builtin'] ) ) {" ),
+	json_encode( array( $rvc_stamped, $rvc_renamed ) )
+);
+// RV-P4-5: the personal data export lists the backups and the country profile the eraser anonymises.
+$rvc_set(
+	array(
+		VCAP\SettingsLog::OPTION              => array(),
+		VCAP\SettingsTransfer::BACKUP_OPTION  => array(
+			1790000000 => array( 'reason' => VCAP\SettingsLog::VIA_IMPORT, 'user' => 7, 'json' => '{}' ),
+			1780000000 => array( 'reason' => VCAP\SettingsLog::VIA_RESET, 'user' => 8, 'json' => '{}' ),
+		),
+		VCAP\CountryProfiles::APPLIED_OPTION => array( 'id' => 'AT', 'time' => 1790000100, 'user' => 7 ),
+	)
+);
+$GLOBALS['vcap_test_users']['admin7@example.test'] = (object) array( 'ID' => 7, 'locale' => '' );
+$rvc_px = VCAP\SettingsLog::export_personal_data( 'admin7@example.test' );
+check(
+	'RV-P4-5: the settings export of a user adds their settings backups (date, reason) and the country profile they applied last – what the eraser (OD-2) anonymises',
+	2 === count( $rvc_px['data'] ) && 'vcap-settings-backups' === $rvc_px['data'][0]['group_id'] && 'import' === $rvc_px['data'][0]['data'][1]['value'] && wp_date( 'Y-m-d H:i:s', 1790000000 ) === $rvc_px['data'][0]['data'][0]['value']
+		&& 'vcap-country-profile' === $rvc_px['data'][1]['group_id'] && 'Austria' === $rvc_px['data'][1]['data'][1]['value'],
+	json_encode( $rvc_px )
+);
+// RV-P5-3, RV-P5-5, RV-P5-7: visible legal note, length limit of the consent text, no filter name in the status line.
+WC_Admin_Settings::$errors = array();
+VCAP\SettingsRegistry::reset_flags();
+$rvc_plain = VCAP\Consent::sanitize_text( 'I agree.', array(), "I agree.\r\n" );
+$rvc_quiet = array() === WC_Admin_Settings::$errors;
+$rvc_long  = VCAP\Consent::sanitize_text( '<b>' . str_repeat( 'a', 600 ) . '</b>', array(), '<b>' . str_repeat( 'a', 600 ) . '</b>' );
+$rvc_flag  = VCAP\SettingsRegistry::flagged();
+$rvc_field = array_column( VCAP\Consent::settings_fields(), null, 'id' )[ VCAP\Consent::TEXT_OPTION ];
+WC_Admin_Settings::$errors = array();
+VCAP\SettingsRegistry::reset_flags();
+check(
+	'RV-P5-5: the consent text field has maxlength 500; a text cut or stripped of HTML on saving is reported (message at the top, field marked), a plain text is not',
+	'I agree.' === $rvc_plain && $rvc_quiet && 500 === mb_strlen( $rvc_long ) && isset( $rvc_flag[ VCAP\Consent::TEXT_OPTION ] ) && str_contains( $rvc_flag[ VCAP\Consent::TEXT_OPTION ], 'up to 500 characters' )
+		&& 500 === ( $rvc_field['custom_attributes']['maxlength'] ?? null ) && str_contains( $rvc_src( 'src/Consent.php' ), "array( self::class, 'sanitize_text' ), 10, 3 );" ),
+	json_encode( $rvc_flag )
+);
+check( 'RV-P5-3: the product field "Consent checkbox" shows its legal note below the field (desc_tip false)', str_contains( $rvc_src( 'src/ProductSettings.php' ), "'options'     => Consent::product_choices(),\n\t\t\t\t'desc_tip'    => false," ) );
+check(
+	'RV-P5-7: the multi-currency status line names no filter; the filter vcap_amount_to_base_currency is documented in API.md',
+	! str_contains( $rvc_src( 'src/VoucherCurrency.php' ), '(filter vcap_amount_to_base_currency)' ) && str_contains( $rvc_src( 'src/VoucherCurrency.php' ), 'until an add-on or your developer provides an exchange rate.' )
+		&& str_contains( $rvc_src( 'API.md' ), 'through the filter `vcap_amount_to_base_currency`' )
+);
+$GLOBALS['wpdb']              = $rvc_wpdb;
+$GLOBALS['vcap_test_users']   = $rvc_users;
+$GLOBALS['vcap_test_filters'] = $rvc_filters;
+$GLOBALS['vcap_test_options'] = $rvc_opts;
+// RV-P2-1: the plugin's own review hold is marked while the status changes, so Settlement::order_status_changed()
+// books nothing back for it even when "On hold" is a book-back status (OD-8); a person's hold is not marked.
+$rh_seen  = array();
+$rh_order = new class( $rh_seen ) extends WC_Order {
+	public function __construct( private array &$seen ) {}
+	public function get_id() { return 4711; }
+	public function update_status( $to, $note = '' ) { $this->seen[] = array( $to, VCAP\Coupons\Settlement::is_review_hold( 4711 ) ); }
+};
+VCAP\Coupons\Settlement::review_hold( $rh_order, 'Review.' );
+$rh_src = (string) file_get_contents( VCAP_PATH . 'src/Coupons/Settlement.php' );
+check(
+	'RV-P2-1: a review hold of the plugin (shortfall, exchange rate, voucher used elsewhere, top-up) is marked during the status change and never books back; every own on-hold goes through review_hold()',
+	array( array( 'on-hold', true ) ) === $rh_seen && ! VCAP\Coupons\Settlement::is_review_hold( 4711 )
+		&& str_contains( $rh_src, "! ( 'on-hold' === \$to && self::is_review_hold( (int) \$order->get_id() ) )" )
+		&& 0 === preg_match_all( "/update_status\\( 'on-hold'/", $rh_src . file_get_contents( VCAP_PATH . 'src/Issuer.php' ) . file_get_contents( VCAP_PATH . 'src/TopUp.php' ) ) - 1,
+	wp_json_encode( $rh_seen )
+);
 check( 'SET-VC-05: TAX.md section 5 describes the refund and cancellation settings (descriptive, to be checked)', str_contains( $v05_src( 'TAX.md' ), '### 5.3 Einstellungen „Erstattung & Storno“ (SET-VC-05) – zu prüfen' ) );
 $GLOBALS['vcap_test_filters'] = $v05_saved_filters;
 $GLOBALS['vcap_test_options'] = $v05_saved_opts;
@@ -6633,7 +7306,7 @@ check(
 );
 $cn_cart    = array(
 	'recipient_name' => array( 'label' => 'Recipient name', 'value' => 'Anna' ),
-	'consent'        => array( 'label' => 'Terms read', 'value' => 'Yes' ),
+	'consent'        => array( 'label' => 'Terms read', 'value' => 'Yes', 'builtin' => true ),
 );
 $cn_stamped = VCAP\Consent::stamp( $cn_cart, 1795000000 );
 $cn_none    = VCAP\Consent::stamp( array( 'recipient_name' => $cn_cart['recipient_name'] ), 1795000000 );
@@ -6660,7 +7333,7 @@ $cn_privacy         = (string) file_get_contents( VCAP_PATH . 'src/Privacy.php' 
 check(
 	'SET-VC-12: the WordPress personal data export of a voucher lists the consent with its text and time (and not twice as a plain field)',
 	array( array( 'name' => 'Consent', 'value' => 'Terms read' ), array( 'name' => 'Consent given at (UTC)', 'value' => gmdate( 'Y-m-d H:i:s', 1795000000 ) ) ) === $cn_rows && array() === VCAP\Consent::export_rows( array() )
-		&& str_contains( $cn_privacy, 'Consent::export_rows( $voucher->fields )' ) && str_contains( $cn_privacy, 'if ( Consent::KEY === (string) $key ) {' ),
+		&& str_contains( $cn_privacy, 'Consent::export_rows( $voucher->fields )' ) && str_contains( $cn_privacy, 'if ( Consent::KEY === (string) $key && Consent::is_builtin( $field ) ) {' ),
 	json_encode( $cn_rows )
 );
 $cn_labels = VCAP\Consent::event_labels( array() );
@@ -6683,15 +7356,15 @@ $od1_fields = array(
 	'recipient_name' => array( 'label' => 'Recipient name', 'value' => 'Anna' ),
 	'company'        => array( 'label' => 'Company', 'value' => 'Buyer GmbH' ),
 	'delivery_date'  => array( 'label' => 'Delivery date', 'value' => '2026-12-24' ),
-	'consent'        => array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00', 'buyer' => 'Max Buyer, Main St 1' ),
+	'consent'        => array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00', 'buyer' => 'Max Buyer, Main St 1', 'builtin' => true ),
 );
 $od1_buyer = VCAP\Privacy::erased_fields( $od1_fields, 'buyer' );
 $od1_rcpt  = VCAP\Privacy::erased_fields( $od1_fields, 'recipient' );
-$od1_keep  = array( 'consent' => array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00' ) );
+$od1_keep  = array( 'consent' => array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00', 'builtin' => true ) );
 check(
 	'OD-1: the WordPress eraser keeps the consent – text, value and time, nothing else (no name, no address) – on a buyer erasure (the merchant\'s own fields go, the recipient\'s stay) and on a recipient erasure (all other fields go); without a consent nothing is kept',
 	array( 'recipient_name', 'delivery_date', 'consent' ) === array_keys( $od1_buyer ) && $od1_keep['consent'] === $od1_buyer['consent'] && $od1_keep === $od1_rcpt
-		&& array() === VCAP\Privacy::erased_fields( array( 'company' => $od1_fields['company'] ), 'recipient' ) && array() === VCAP\Consent::retained( 'x' ) && array() === VCAP\Consent::retained( array( 'consent' => array( 'label' => 'Terms read', 'value' => '' ) ) )
+		&& array() === VCAP\Privacy::erased_fields( array( 'company' => $od1_fields['company'] ), 'recipient' ) && array() === VCAP\Consent::retained( 'x' ) && array() === VCAP\Consent::retained( array( 'consent' => array( 'label' => 'Terms read', 'value' => '', 'builtin' => true ) ) )
 		&& array( 'text' => 'Terms read', 'given_at' => '2026-11-24 10:00:00' ) === VCAP\Consent::of( $od1_rcpt ) && ! str_contains( (string) json_encode( array( $od1_buyer, $od1_rcpt ) ), 'Max Buyer' ),
 	json_encode( array( $od1_buyer, $od1_rcpt ) )
 );
@@ -6700,7 +7373,7 @@ $od1_repo    = (string) file_get_contents( VCAP_PATH . 'src/VoucherRepository.ph
 check(
 	'OD-1: the eraser uses erased_fields() for buyer and recipient, the order line keeps its consent, retention keeps the fields\' consent and the coded history entry "Consent given" (coded notes survive the eraser anyway); the privacy policy text names it',
 	str_contains( $od1_privacy, "self::erased_fields( \$voucher->fields, 'recipient' )" ) && str_contains( $od1_privacy, "self::erased_fields( \$voucher->fields, 'buyer' )" )
-		&& str_contains( (string) file_get_contents( VCAP_PATH . 'src/Fields.php' ), "if ( 'delivery_date' === \$key || Consent::KEY === \$key ) {" )
+		&& str_contains( (string) file_get_contents( VCAP_PATH . 'src/Fields.php' ), "if ( 'delivery_date' === \$key || ( Consent::KEY === \$key && Consent::is_builtin( \$fields[ \$key ] ) ) ) {" )
 		&& str_contains( $od1_repo, "AND note NOT LIKE %s\", \$wpdb->esc_like( Note::PREFIX . '{\"c\":\"' . Consent::NOTE . '\"' ) . '%'" ) && str_contains( $od1_repo, '$kept    = Consent::retained( $decoded );' )
 		&& str_starts_with( VCAP\Note::make( VCAP\Consent::NOTE, array( 'Terms read', '2026-11-24 10:00:00' ) ), VCAP\Note::PREFIX . '{"c":"' . VCAP\Consent::NOTE . '"' )
 		&& (bool) array_filter( VCAP\Privacy::policy_paragraphs(), static fn( $p ) => str_starts_with( $p, 'Consent checkbox:' ) && str_contains( $p, 'without your name or address' ) )
@@ -7335,10 +8008,10 @@ $vn_on_csv   = VCAP\Ledger::journal_csv( array( $vn_jrow ) );
 $vn_on_datev = VCAP\DatevExport::booking( $vn_jrow, VCAP\DatevExport::config() );
 $vn_long     = VCAP\DatevExport::booking( array( 'voucher_number' => 'GUTSCHEIN-2026/000042' ) + $vn_jrow, VCAP\DatevExport::config() );
 check(
-	'SET-VC-13: journal and DATEV are unchanged while the numbers are off (14 columns, "Belegfeld 2" empty); switched on the journal has "Voucher no." after "Code" and DATEV "Belegfeld 2" the number (DATEV length 12, cut)',
+	'SET-VC-13: journal and DATEV are unchanged while the numbers are off (14 columns, "Belegfeld 2" empty); switched on the journal has "Voucher no." after "Code" and DATEV "Belegfeld 2" the number (DATEV length 12, its last 12 characters – RV-P1-5)',
 	14 === count( $vn_off_head ) && 14 === count( $vn_off_line ) && ! in_array( 'Voucher no.', $vn_off_head, true ) && null !== $vn_off_datev && '' === $vn_off_datev[11]
 		&& 15 === count( $vn_on_csv[0] ) && 'Voucher no.' === $vn_on_csv[0][2] && 'GS-2026-00042' === $vn_on_csv[1][2]
-		&& null !== $vn_on_datev && 'GS-2026-0004' === $vn_on_datev[11] && 'ABC' === $vn_on_datev[10] && 'GUTSCHEIN-20' === $vn_long[11] && 14 === count( $vn_on_datev ),
+		&& null !== $vn_on_datev && 'S-2026-00042' === $vn_on_datev[11] && 'ABC' === $vn_on_datev[10] && '-2026/000042' === $vn_long[11] && 14 === count( $vn_on_datev ),
 	wp_json_encode( array( $vn_on_csv, $vn_on_datev ) )
 );
 $vn_pv                 = new Voucher();

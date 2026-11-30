@@ -235,7 +235,18 @@ final class Delivery {
 	 */
 	public static function latest_delivery_date( array $config, ?int $from = null, string $country = '' ): ?string {
 		$expiry = ProductConfig::expiry_for( $config, $from ?? time(), $country );
-		return $expiry ? self::latest_date_before( $expiry, $config ) : null;
+		return $expiry ? self::latest_date_for( $expiry, $config ) : null;
+	}
+
+	/**
+	 * RV-P2-5: latest_date_before() for the moment a voucher with this printed expiry (UTC) really ends under the
+	 * expiry behaviour (SET-VC-06): the end of the grace period with "grace", no limit (null) with "never".
+	 *
+	 * @since 1.3.0
+	 */
+	public static function latest_date_for( string $expiry, array $config ): ?string {
+		$end = ExpiryPolicy::ends_at( $expiry );
+		return null === $end ? null : self::latest_date_before( gmdate( 'Y-m-d H:i:s', $end ), $config );
 	}
 
 	/**
@@ -690,7 +701,7 @@ final class Delivery {
 			&& null === $voucher->delivered_at
 			&& in_array( $voucher->status, array( Voucher::STATUS_SCHEDULED, Voucher::STATUS_ACTIVE ), true )
 			&& ( ! $voucher->delivery_at || strtotime( $voucher->delivery_at . ' UTC' ) <= time() )
-			&& ( ! $voucher->expires_at || strtotime( $voucher->expires_at . ' UTC' ) >= time() );
+			&& ! $voucher->is_expired(); // RV-P2-5: follows the expiry behaviour (grace period, never).
 	}
 
 	/**

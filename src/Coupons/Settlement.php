@@ -29,6 +29,33 @@ final class Settlement {
 	/** @var array<int, bool> Orders settled by settle_before_fulfilment() in this request. */
 	private array $settled = array();
 
+	/** @var array<int, bool> Orders the plugin itself is putting on hold for a review right now (review_hold()). */
+	private static array $review_holds = array();
+
+	/**
+	 * Puts an order on hold for a manual review (shortfall, missing exchange rate, a voucher used elsewhere, a top-up
+	 * not booked). This status change never books balances back, even when "On hold" is one of the restore statuses
+	 * (OD-8): the review decides, and "Accept voucher shortfall" must still find the charged amounts (RV-P2-1). An
+	 * order a person puts on hold follows the setting as before.
+	 *
+	 * @param \WC_Order $order Order.
+	 * @param string    $note  Order note.
+	 */
+	public static function review_hold( \WC_Order $order, string $note ): void {
+		$id                        = (int) $order->get_id();
+		self::$review_holds[ $id ] = true;
+		try {
+			$order->update_status( 'on-hold', $note );
+		} finally {
+			unset( self::$review_holds[ $id ] );
+		}
+	}
+
+	/** Whether the plugin is putting the order on hold for a review in this moment (review_hold()). */
+	public static function is_review_hold( int $order_id ): bool {
+		return isset( self::$review_holds[ $order_id ] );
+	}
+
 	/** Whether a stored balance of the order could not be charged and fulfilment waits for a review. */
 	public static function has_shortfall( \WC_Order $order ): bool {
 		return 'yes' === $order->get_meta( self::SHORTFALL_META );
@@ -210,10 +237,10 @@ final class Settlement {
 				$this->reservations->commit_order_reservations( $order );
 				$this->deduct_order( $order );
 			} elseif ( self::has_shortfall( $order ) && 'on-hold' !== $order->get_status() ) {
-				$order->update_status( 'on-hold', __( 'Voucher balance shortfall requires manual review before fulfilment.', 'voucher-captain' ) );
+				self::review_hold( $order, __( 'Voucher balance shortfall requires manual review before fulfilment.', 'voucher-captain' ) );
 			}
 			unset( $this->settled[ $order->get_id() ] );
-		} elseif ( in_array( $to, $restore_statuses, true ) ) {
+		} elseif ( in_array( $to, $restore_statuses, true ) && ! ( 'on-hold' === $to && self::is_review_hold( (int) $order->get_id() ) ) ) {
 			$this->reservations->release_order_reservations( $order );
 			if ( $this->settings->yes( 'vcap_restore_on_cancel' ) ) {
 				$this->book_back->restore_order( $order );
@@ -225,7 +252,7 @@ final class Settlement {
 		if ( $this->single_use->take_hold_after( $order->get_id() ) ) {
 			// A single-use voucher of this order was voided or redeemed elsewhere (check_single_use_conflicts()).
 			if ( in_array( $to, array( 'processing', 'completed' ), true ) && self::has_shortfall( $order ) && 'on-hold' !== $order->get_status() ) {
-				$order->update_status( 'on-hold', __( 'A voucher of this order was cancelled or redeemed elsewhere: manual review required before fulfilment.', 'voucher-captain' ) );
+				self::review_hold( $order, __( 'A voucher of this order was cancelled or redeemed elsewhere: manual review required before fulfilment.', 'voucher-captain' ) );
 			}
 		}
 	}
@@ -326,7 +353,7 @@ final class Settlement {
 			}
 			$order->save();
 			if ( $hold && $shortfall && 'on-hold' !== $order->get_status() ) {
-				$order->update_status( 'on-hold', __( 'Voucher balance shortfall requires manual review before fulfilment.', 'voucher-captain' ) );
+				self::review_hold( $order, __( 'Voucher balance shortfall requires manual review before fulfilment.', 'voucher-captain' ) );
 			}
 		}
 		if ( ! $shortfall && ! $missing ) {

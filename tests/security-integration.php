@@ -121,7 +121,7 @@ vcap_security_assert( $anonymised > 0 && '' === $after_retention->buyer_email &&
 vcap_security_assert( '[personal data removed by retention]' === $retention_note, 'retention redacts free-text audit notes without deleting the audit trail' );
 
 // OD-1 (owner decision 24.11.2026): eraser and retention keep the consent (text, value, time) and "Consent given".
-$od1_consent = array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00' );
+$od1_consent = array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00', 'builtin' => true );
 foreach ( array( 'erase' => 900002, 'retention' => 900003 ) as $od1_how => $od1_index ) {
 	$od1_email           = "od1-{$od1_how}-" . strtolower( wp_generate_password( 6, false, false ) ) . '@example.test';
 	$od1_voucher         = vcap_security_create_voucher( $od1_email, $od1_index );

@@ -13,8 +13,10 @@ defined( 'ABSPATH' ) || exit;
  * Lets an add-on show its own settings in a section of the "Vouchers" tab and save them in its own option – the
  * same form as in the other Captain cores (canonical row: id, section, title, text, link, render, replaces).
  *
- * - Filter "vcap_settings_addon_rows" ($rows, $section) adds rows. The core prints title, the add-on's own
- *   render( $row ) output (its inputs with its own name attributes), the text and an https link. WooCommerce stores
+ * - Filter "vcap_settings_addon_rows" ($rows, $section) adds rows. The core prints title (as label of the input with
+ *   id $row['input_id']), the add-on's own render( $row ) output (its inputs with its own name attributes; the main
+ *   input uses id $row['input_id'] and aria-describedby $row['description_id'] when that is not empty), the text and
+ *   an https link. WooCommerce stores
  *   nothing for these rows (is_option false), so no stray option named like the row is created.
  * - Action "vcap_settings_saved" ($section) runs after WooCommerce saved the core fields of the section – its nonce
  *   and the capability manage_woocommerce are checked by then. The add-on reads its inputs there and saves them.
@@ -128,16 +130,32 @@ final class AddonRows {
 	}
 
 	/**
+	 * The id the main input of an add-on row uses (the row title is its label).
+	 *
+	 * @param string $row_id Row id.
+	 */
+	public static function input_id( string $row_id ): string {
+		return 'vcap_addon_' . sanitize_key( $row_id );
+	}
+
+	/**
 	 * Renders an add-on row: title, the add-on's own output, text and link. A failing render is logged, the page
 	 * keeps working.
 	 *
 	 * @param array<string, mixed> $field Field.
 	 */
 	public static function render( $field ): void {
-		$field = is_array( $field ) ? $field : array();
-		$row   = is_array( $field['row'] ?? null ) ? $field['row'] : array();
-		$link  = (string) ( $field['link'] ?? '' );
-		echo '<tr class="vcap-addon-row"><th scope="row" class="titledesc">' . esc_html( (string) ( $field['title'] ?? '' ) ) . '</th><td class="forminp">';
+		$field    = is_array( $field ) ? $field : array();
+		$row      = is_array( $field['row'] ?? null ) ? $field['row'] : array();
+		$link     = (string) ( $field['link'] ?? '' );
+		$text     = (string) ( $field['desc'] ?? '' );
+		$input_id = self::input_id( (string) ( $row['id'] ?? '' ) );
+		$desc_id  = $input_id . '-description';
+		// The add-on's main input uses id input_id and aria-describedby description_id (API.md, SET-VC-27), so the
+		// row title becomes its accessible name and the text its description.
+		$row['input_id']       = $input_id;
+		$row['description_id'] = ( '' !== $text || '' !== $link ) ? $desc_id : '';
+		echo '<tr class="vcap-addon-row"><th scope="row" class="titledesc"><label for="' . esc_attr( $input_id ) . '">' . esc_html( (string) ( $field['title'] ?? '' ) ) . '</label></th><td class="forminp">';
 		if ( isset( $row['render'] ) && is_callable( $row['render'] ) ) {
 			try {
 				call_user_func( $row['render'], $row );
@@ -148,9 +166,8 @@ final class AddonRows {
 				echo '<p class="description">' . esc_html__( 'This setting of an add-on could not be shown.', 'voucher-captain' ) . '</p>';
 			}
 		}
-		$text = (string) ( $field['desc'] ?? '' );
 		if ( '' !== $text || '' !== $link ) {
-			echo '<p class="description">' . esc_html( $text );
+			echo '<p class="description" id="' . esc_attr( $desc_id ) . '">' . esc_html( $text );
 			if ( '' !== $link ) {
 				echo ' <a href="' . esc_url( $link ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Learn more', 'voucher-captain' ) . '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'voucher-captain' ) . '</span></a>';
 			}

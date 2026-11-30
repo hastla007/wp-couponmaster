@@ -100,7 +100,7 @@ final class DatevExport {
 		return '' !== $c['consultant'] && '' !== $c['client'] && '' !== $c['liability'] && '' !== $c['clearing'] && '' !== $c['income'];
 	}
 
-	/** Length of "Belegfeld 2" in the DATEV format (SET-VC-13: the voucher number, cut to it). */
+	/** Length of "Belegfeld 2" in the DATEV format (SET-VC-13: the voucher number, its last 12 characters). */
 	public const DOC2_LENGTH = 12;
 
 	/** Start of the financial year that contains $date (Y-m-d) as YYYYMMDD. */
@@ -127,7 +127,7 @@ final class DatevExport {
 		$ts      = strtotime( (string) $r['created_at'] . ' UTC' );
 		$doc     = (int) ( $r['order_id'] ?? 0 ) > 0 ? Format::order_number( $r['order_id'] ) : (string) $r['code'];
 		// SET-VC-13: "Belegfeld 2" (free until now, 12 characters in DATEV) holds the voucher number – only while the
-		// numbers are switched on (the file stays exactly as before otherwise).
+		// numbers are switched on (the file stays exactly as before otherwise); a longer number keeps its end.
 		$doc2    = ( $config['voucher_number'] ?? VoucherNumber::enabled() ) ? (string) ( $r['voucher_number'] ?? '' ) : '';
 		$text    = ( $labels[ (string) $r['event'] ] ?? (string) $r['event'] ) . ' ' . Mask::code( (string) $r['code'] );
 		$decimal = API\V1\RedemptionService::decimals( $currency );
@@ -143,10 +143,18 @@ final class DatevExport {
 			'',
 			false === $ts ? '' : wp_date( 'dm', $ts ),
 			self::field( preg_replace( '/[^A-Za-z0-9$&%*+\-\/]/', '', $doc ) ?? '', 36 ),
-			self::field( preg_replace( '/[^A-Za-z0-9$&%*+\-\/]/', '', $doc2 ) ?? '', self::DOC2_LENGTH ),
+			self::tail( preg_replace( '/[^A-Za-z0-9$&%*+\-\/]/', '', $doc2 ) ?? '', self::DOC2_LENGTH ),
 			'',
 			self::field( $text, 60 ),
 		);
+	}
+
+	/**
+	 * RV-P1-5: the last $length characters of a text – a voucher number differs at its end (the counter), so cutting
+	 * it at the front keeps numbers apart ("GS-2026-00001" → "S-2026-00001", not "GS-2026-0000" for all of them).
+	 */
+	private static function tail( string $text, int $length ): string {
+		return function_exists( 'mb_substr' ) ? mb_substr( $text, -$length ) : substr( $text, -$length );
 	}
 
 	/** A text field cut to DATEV's length. */

@@ -136,7 +136,8 @@ final class VoucherAdmin {
 			echo '<input type="hidden" name="product" value="' . esc_attr( (string) absint( $_GET['product'] ) ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
 		wp_nonce_field( 'vcap_bulk', 'vcap_bulk_nonce', false );
-		$table->search_box( __( 'Search code, email, name, order', 'voucher-captain' ), 'vcap-search' );
+		// RV-P5-9: the search also finds the exact voucher number – said so while numbers are given.
+		$table->search_box( \VCAP\VoucherNumber::enabled() && \VCAP\Install::voucher_number_ready() ? __( 'Search code, voucher no., email, name, order', 'voucher-captain' ) : __( 'Search code, email, name, order', 'voucher-captain' ), 'vcap-search' );
 		$table->display();
 		echo '</form></div>';
 	}
@@ -174,6 +175,9 @@ final class VoucherAdmin {
 					<table class="widefat striped" role="presentation">
 						<tr><th><?php esc_html_e( 'Status', 'voucher-captain' ); ?></th><td><mark class="vcap-status vcap-status--<?php echo esc_attr( $v->status ); ?>"><span><?php echo esc_html( $v->status_label() ); ?></span></mark></td></tr>
 						<tr><th><?php esc_html_e( 'Type', 'voucher-captain' ); ?></th><td><?php echo esc_html( Voucher::types()[ $v->type ] ?? $v->type ); ?></td></tr>
+						<?php if ( '' !== $v->voucher_number ) : // RV-P5-9: the sequential voucher number (SET-VC-13). ?>
+							<tr><th><?php esc_html_e( 'Voucher no.', 'voucher-captain' ); ?></th><td><?php echo esc_html( $v->voucher_number ); ?></td></tr>
+						<?php endif; ?>
 						<tr><th><?php esc_html_e( 'Product', 'voucher-captain' ); ?></th><td><?php echo $product ? '<a href="' . esc_url( get_edit_post_link( $v->product_id ) ?: '' ) . '">' . esc_html( $product->get_name() ) . '</a>' : '–'; ?></td></tr>
 						<tr><th><?php esc_html_e( 'Order', 'voucher-captain' ); ?></th><td><?php echo $order ? '<a href="' . esc_url( $order->get_edit_order_url() ) . '">#' . esc_html( $order->get_order_number() ) . '</a>' : '–'; ?></td></tr>
 						<tr><th><?php esc_html_e( 'Value', 'voucher-captain' ); ?></th><td><?php echo 'percent' === $v->discount_type ? esc_html( \VCAP\Format::percent( $v->initial_amount ) ) : wp_kses_post( wc_price( $v->initial_amount, array( 'currency' => $v->currency ) ) ); ?></td></tr>
@@ -1176,11 +1180,22 @@ final class VoucherAdmin {
 	public static function extension_limit_message( Voucher $v ): string {
 		$limit = \VCAP\ExpiryPolicy::staff_extension_limit( $v );
 		return sprintf(
-			/* translators: 1: number of days, 2: latest allowed date */
-			__( 'Staff may extend a validity by at most %1$d days (latest date for this voucher: %2$s). The voucher was not saved.', 'voucher-captain' ),
-			\VCAP\ExpiryPolicy::staff_extension_days(),
+			/* translators: 1: number of days (e.g. "30 days"), 2: latest allowed date */
+			__( 'Staff may extend a validity by at most %1$s from its original expiry date or today (latest date for this voucher: %2$s). The voucher was not saved.', 'voucher-captain' ),
+			self::extension_days_text(),
 			null !== $limit ? wp_date( (string) get_option( 'date_format', 'Y-m-d' ), $limit ) : ''
 		);
+	}
+
+	/**
+	 * RV-P5-4: the extension limit for staff as "1 day" / "30 days".
+	 *
+	 * @since 1.3.0
+	 */
+	public static function extension_days_text(): string {
+		$days = \VCAP\ExpiryPolicy::staff_extension_days();
+		/* translators: %d: number of days */
+		return sprintf( _n( '%d day', '%d days', $days, 'voucher-captain' ), $days );
 	}
 
 	/**
@@ -1255,10 +1270,10 @@ final class VoucherAdmin {
 			Flash::add(
 				'warning',
 				sprintf(
-					/* translators: 1: number of vouchers, 2: number of days */
-					_n( '%1$d voucher was not extended: staff may extend a validity by at most %2$d days from its current expiry date or today.', '%1$d vouchers were not extended: staff may extend a validity by at most %2$d days from its current expiry date or today.', $result['limited'], 'voucher-captain' ),
+					/* translators: 1: number of vouchers, 2: number of days (e.g. "30 days") */
+					_n( '%1$d voucher was not extended: staff may extend a validity by at most %2$s from its original expiry date or today.', '%1$d vouchers were not extended: staff may extend a validity by at most %2$s from their original expiry date or today.', $result['limited'], 'voucher-captain' ),
 					$result['limited'],
-					\VCAP\ExpiryPolicy::staff_extension_days()
+					self::extension_days_text()
 				)
 			);
 		}
@@ -1266,8 +1281,9 @@ final class VoucherAdmin {
 	}
 
 	/**
-	 * M12-94: "Send expiry reminder" now for the selected vouchers that expire, are usable and have value left
-	 * (the same email as the automatic reminder; it counts as that reminder).
+	 * M12-94: "Send expiry reminder" now for the selected vouchers that expire, are usable, have value left and have
+	 * not reached their date yet (RV-P2-6: not in a grace period; the same email as the automatic reminder; it counts
+	 * as that reminder).
 	 *
 	 * @param int[] $ids
 	 * @return array{sent:int, skipped:int, failed:int}
@@ -1288,7 +1304,8 @@ final class VoucherAdmin {
 		}
 		foreach ( $ids as $id ) {
 			$v = $this->repo->get( (int) $id );
-			$usable = $v && $v->expires_at && Voucher::STATUS_ACTIVE === $v->status && ! $v->is_expired() && 'credit' !== $v->type && ( $v->balance > 0 || ( $v->is_ticket() && $v->checkins < $v->max_checkins ) );
+			// RV-P2-6: a voucher in its grace period is past its date – "expires on <date>" would be wrong.
+			$usable = $v && $v->expires_at && Voucher::STATUS_ACTIVE === $v->status && ! \VCAP\ExpiryPolicy::date_passed( $v->expires_at ) && 'credit' !== $v->type && ( $v->balance > 0 || ( $v->is_ticket() && $v->checkins < $v->max_checkins ) );
 			if ( ! $usable || ! is_email( $v->delivery_email() ) ) {
 				++$result['skipped'];
 				continue;
@@ -1312,7 +1329,7 @@ final class VoucherAdmin {
 		}
 		if ( $result['skipped'] ) {
 			/* translators: %d: number of vouchers */
-			Flash::add( 'warning', sprintf( _n( '%d voucher was skipped: it does not expire, is not active, has nothing left or no valid address.', '%d vouchers were skipped: they do not expire, are not active, have nothing left or no valid address.', $result['skipped'], 'voucher-captain' ), $result['skipped'] ) );
+			Flash::add( 'warning', sprintf( _n( '%d voucher was skipped: it does not expire, its expiry date has passed, it is not active, has nothing left or no valid address.', '%d vouchers were skipped: they do not expire, their expiry date has passed, they are not active, have nothing left or no valid address.', $result['skipped'], 'voucher-captain' ), $result['skipped'] ) );
 		}
 		if ( $result['failed'] ) {
 			/* translators: %d: number of vouchers */

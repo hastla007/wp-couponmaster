@@ -147,6 +147,8 @@ final class Settings {
 	 * Prefix, suffix and separator of generated codes: letters, digits, ".", "_" and "-" only (prefix/suffix up
 	 * to 20, separator up to 3 characters). Anything else ("B&B", spaces, umlauts) is changed by WooCommerce's
 	 * code formatting, so the code would never be found again; the previous value is kept and an error shown.
+	 * RV-P5-2: the field is marked as well (SettingsRegistry::flag()); the prefixes of bonus and referral codes
+	 * have no separator, so their message does not name one.
 	 *
 	 * @param mixed $value
 	 * @param array $option
@@ -157,16 +159,16 @@ final class Settings {
 		if ( CodeGenerator::valid_affix( $value, 'vcap_code_separator' === $id ) ) {
 			return $value;
 		}
+		$label   = (string) ( $option['title'] ?? $id );
+		$message = in_array( $id, array( 'vcap_bonus_code_prefix', 'vcap_referral_code_prefix' ), true )
+			/* translators: 1: setting name, 2: value entered */
+			? sprintf( __( '%1$s "%2$s" was not saved: use only letters, digits, dot, hyphen and underscore (up to 20 characters).', 'voucher-captain' ), $label, $value )
+			/* translators: 1: setting name, 2: value entered */
+			: sprintf( __( '%1$s "%2$s" was not saved: use only letters, digits, dot, hyphen and underscore (up to 20 characters, separator up to 3).', 'voucher-captain' ), $label, $value );
 		if ( class_exists( '\WC_Admin_Settings' ) ) {
-			\WC_Admin_Settings::add_error(
-				sprintf(
-					/* translators: 1: setting name, 2: value entered */
-					__( '%1$s "%2$s" was not saved: use only letters, digits, dot, hyphen and underscore (up to 20 characters, separator up to 3).', 'voucher-captain' ),
-					(string) ( $option['title'] ?? $id ),
-					$value
-				)
-			);
+			\WC_Admin_Settings::add_error( $message );
 		}
+		SettingsRegistry::flag( $id, $message );
 		return $this->get( $id );
 	}
 
@@ -191,6 +193,8 @@ final class Settings {
 		'vcap_show_thankyou',
 		// PV-P6-4: read on every gateway list (cart, checkout).
 		PaymentMethods::EXCLUDED_OPTION,
+		// RV-P6-6: read on every cart check (woocommerce_check_cart_items, VoucherCurrency).
+		VoucherCurrency::OPTION,
 	);
 
 	/**
@@ -900,8 +904,8 @@ final class Settings {
 			),
 			$box(
 				'vcap_allow_refund_of_used_bonus',
-				__( 'Refund below a used bonus', 'voucher-captain' ),
-				__( 'Allow a refund that takes an order below a promotion\'s threshold while its bonus voucher was already used. Off (default): at most "order rest minus used bonus" can be refunded.', 'voucher-captain' )
+				__( 'Refund below a promotion threshold after its bonus was used', 'voucher-captain' ),
+				__( 'Allow a refund that takes an order below a promotion\'s threshold while its bonus voucher was already used. Off (default): at most "remaining order total minus the bonus already used" can be refunded.', 'voucher-captain' )
 			),
 			$box(
 				'vcap_refund_guest_as_gift_card',
@@ -1083,7 +1087,7 @@ final class Settings {
 				array(
 					'title' => __( 'Statutory validity per country', 'voucher-captain' ),
 					'type'  => Admin\CountryTableField::EXPIRY_TYPE,
-					'desc'  => __( 'Optional. One row per country: years (0 = never expires), "to the end of the year", and where the rule comes from. Used for vouchers with the statutory validity; overrides the verified defaults (Germany 3 years to the end of the year, Austria 30 years). Countries without a rule use 3 years to the end of the year. To remove a row, use "Remove" or empty its fields. The rules are not legally checked by the plugin – have them checked for each country.', 'voucher-captain' ),
+					'desc'  => __( 'Optional. One row per country: years (0 = never expires), "to the end of the year", and where the rule comes from. Used for vouchers with the statutory validity; overrides the defaults the plugin applies (Germany 3 years to the end of the year, Austria 30 years – applied, not legally checked). Countries without a rule use 3 years to the end of the year. To remove a row, use "Remove" or empty its fields. The rules are not legally checked by the plugin – have them checked for each country.', 'voucher-captain' ),
 				)
 			),
 			SettingsRegistry::field(
@@ -1101,7 +1105,7 @@ final class Settings {
 					'title'    => __( 'Default validity', 'voucher-captain' ),
 					'type'     => 'select',
 					'options'  => array(
-						'statutory' => __( 'Statutory default for the buyer\'s country (Germany: 3 years to the end of the year, Austria: 30 years)', 'voucher-captain' ),
+						'statutory' => __( 'Statutory default for the buyer\'s country (Germany: 3 years to the end of the year, Austria: 30 years; applied, not legally checked)', 'voucher-captain' ),
 						'days'      => __( 'Fixed number of days (below)', 'voucher-captain' ),
 					),
 					'default'  => ProductConfig::default_expiry_rule(),
@@ -1123,7 +1127,7 @@ final class Settings {
 			array(
 				'type'  => 'title',
 				'title' => __( 'When the validity ends', 'voucher-captain' ),
-				'desc'  => __( 'Not legally or tax checked: booking off an expired value is income, and consumer law may forbid short validity periods. Have the choice checked for your country.', 'voucher-captain' ),
+				'desc'  => __( 'Not legally or tax checked: writing off an expired value is income, and consumer law may forbid short validity periods. Have the choice checked for your country.', 'voucher-captain' ),
 				'id'    => 'vcap_expiry_behaviour_block',
 			),
 			SettingsRegistry::field(
@@ -1132,11 +1136,11 @@ final class Settings {
 					'title'    => __( 'Expired vouchers', 'voucher-captain' ),
 					'type'     => 'select',
 					'options'  => array(
-						'expires' => __( 'Expire on the expiry date (remaining value booked off)', 'voucher-captain' ),
+						'expires' => __( 'Expire on the expiry date (remaining value written off)', 'voucher-captain' ),
 						'grace'   => __( 'Grace period: still redeemable for the days below', 'voucher-captain' ),
 						'never'   => __( 'Never expire: the expiry date is only shown as a notice', 'voucher-captain' ),
 					),
-					'desc_tip' => __( 'In the grace period the voucher is still accepted in the cart, at the counter and through the redemption API, with a notice; its remaining value is booked off only when the grace period ends. With "Never expire" nothing is booked off. Vouchers that already expired stay expired – extend them by hand.', 'voucher-captain' ) . ' ' . __( 'With "Never expire" no expiry reminders are sent.', 'voucher-captain' ),
+					'desc_tip' => __( 'In the grace period the voucher is still accepted in the cart, at the counter and through the redemption API, with a notice; its remaining value is written off only when the grace period ends. With "Never expire" nothing is written off. Vouchers that already expired stay expired – extend them by hand.', 'voucher-captain' ) . ' ' . __( 'With "Never expire" no expiry reminders are sent.', 'voucher-captain' ),
 				)
 			),
 			SettingsRegistry::field(
@@ -1154,7 +1158,7 @@ final class Settings {
 					'title'             => __( 'Staff may extend the validity by up to (days)', 'voucher-captain' ),
 					'type'              => 'number',
 					'custom_attributes' => array( 'step' => 1 ),
-					'desc_tip'          => __( 'Limit for extending a voucher by hand (voucher edit and bulk action "Extend validity"), counted from its current expiry date or today, whichever is later. 0 = no limit.', 'voucher-captain' ),
+					'desc_tip'          => __( 'Limit for extending a voucher by hand (voucher edit and bulk action "Extend validity"), counted from its original expiry date (before the first change by hand) or today, whichever is later, for all changes together. Users who may manage WooCommerce (and so change this setting) are not limited. 0 = no limit.', 'voucher-captain' ),
 				)
 			),
 			array( 'type' => 'sectionend', 'id' => 'vcap_expiry_behaviour_block' ),
