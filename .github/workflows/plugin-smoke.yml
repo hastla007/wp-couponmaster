@@ -57,6 +57,9 @@ jobs:
           cp build/voucher-captain.zip.sha256 /tmp/first.sha256
           bin/build.sh
           diff /tmp/first.sha256 build/voucher-captain.zip.sha256
+      - name: wordpress.org deploy script (A9) with the built ZIP, fake SVN
+        if: matrix.php == '8.5'
+        run: tests/wporg-deploy-test.sh build/voucher-captain.zip "$(sed -n 's/^[ *]*Version:[[:space:]]*\([0-9.]*\).*/\1/p' voucher-captain.php | head -n1)"
 
   wordpress-integration:
     runs-on: ubuntu-latest

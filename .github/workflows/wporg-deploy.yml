@@ -1,0 +1,104 @@
+name: wordpress.org deploy
+
+# A9 (RELEASE.md → "wordpress.org"): publishing a GitHub release (after release-smoke.yml passed) sends exactly its ZIP
+# to the wordpress.org plugin SVN – trunk, tags/X.Y.Z and the assets of .wordpress-org/. Nothing is rebuilt: the ZIP
+# and its .sha256 are downloaded from the release and checked. Without the repository secrets WPORG_SVN_USERNAME and
+# WPORG_SVN_PASSWORD (set by the owner once the plugin is approved on wordpress.org) the job only reports that it was
+# skipped. "Run workflow" (manual) does a dry run by default: it shows the SVN changes and commits nothing.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (vX.Y.Z) whose ZIP is deployed'
+        required: true
+      commit:
+        description: 'Commit to wordpress.org (otherwise dry run)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wporg-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to wordpress.org SVN
+    runs-on: ubuntu-latest
+    env:
+      SVN_URL: https://plugins.svn.wordpress.org/voucher-captain
+      HAS_CREDENTIALS: ${{ secrets.WPORG_SVN_USERNAME != '' && secrets.WPORG_SVN_PASSWORD != '' }}
+    steps:
+      - name: Release tag and mode
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+        run: |
+          if [ "$EVENT" = "release" ]; then
+            tag="$RELEASE_TAG"
+            commit=true
+            if [ "$PRERELEASE" = "true" ]; then
+              echo "::notice::${tag} is a pre-release – not deployed to wordpress.org."
+              commit=skip
+            fi
+          else
+            tag="$INPUT_TAG"
+            commit="$INPUT_COMMIT"
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'${tag}' is not a release tag vX.Y.Z."; exit 1; }
+          if [ "$commit" = "true" ] && [ "$HAS_CREDENTIALS" != "true" ]; then
+            echo "::notice::The secrets WPORG_SVN_USERNAME / WPORG_SVN_PASSWORD are not set – wordpress.org deploy skipped (A9: set them once the plugin is approved)."
+            commit=skip
+          fi
+          {
+            echo "tag=${tag}"
+            echo "version=${tag#v}"
+            echo "commit=${commit}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.mode.outputs.commit != 'skip'
+        with:
+          ref: ${{ steps.mode.outputs.tag }}
+
+      - name: Download the release ZIP and check its SHA-256
+        if: steps.mode.outputs.commit != 'skip'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.mode.outputs.tag }}
+        run: |
+          mkdir -p dist
+          gh release download "$TAG" --dir dist --pattern 'voucher-captain.zip' --pattern 'voucher-captain.zip.sha256'
+          ( cd dist && sha256sum -c voucher-captain.zip.sha256 )
+
+      - name: Install Subversion
+        if: steps.mode.outputs.commit != 'skip'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq subversion
+
+      - name: Check out the wordpress.org SVN (trunk, assets, existing tags)
+        if: steps.mode.outputs.commit != 'skip'
+        run: |
+          svn checkout --depth immediates "$SVN_URL" svn
+          svn update --set-depth infinity svn/trunk svn/assets
+
+      - name: Deploy (dry run unless committing)
+        if: steps.mode.outputs.commit != 'skip'
+        env:
+          VERSION: ${{ steps.mode.outputs.version }}
+          COMMIT: ${{ steps.mode.outputs.commit }}
+          SVN_USERNAME: ${{ secrets.WPORG_SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.WPORG_SVN_PASSWORD }}
+        run: |
+          if [ "$COMMIT" = "true" ]; then
+            bin/wporg-deploy.sh dist/voucher-captain.zip "$VERSION" svn --commit
+          else
+            bin/wporg-deploy.sh dist/voucher-captain.zip "$VERSION" svn
+          fi
