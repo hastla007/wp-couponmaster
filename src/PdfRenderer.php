@@ -2,7 +2,7 @@
 namespace VCAP;
 
 use chillerlan\QRCode\Common\EccLevel;
-use chillerlan\QRCode\Output\QROutputInterface;
+use chillerlan\QRCode\Output\QRMarkupSVG;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use Dompdf\Dompdf;
@@ -1022,7 +1022,9 @@ final class PdfRenderer {
 		$dark    = 'transparent' === $dark ? '#000000' : $dark;
 		$options = new QROptions(
 			array(
-				'outputType'       => QROutputInterface::MARKUP_SVG,
+				// The output class, not the removed constant QROutputInterface::MARKUP_SVG: works with php-qrcode 5
+				// (SVG is its default output type, the class is ignored there) and 6 (only the class counts).
+				'outputInterface'  => QRMarkupSVG::class,
 				'outputBase64'     => true,
 				'eccLevel'         => EccLevel::M,
 				'addQuietzone'     => true,
