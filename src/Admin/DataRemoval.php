@@ -105,13 +105,15 @@ final class DataRemoval {
 	}
 
 	/**
-	 * Confirmation field (never prefilled, nothing stored).
+	 * Confirmation field (never prefilled, nothing stored); while data removal is on only a note.
 	 *
 	 * @param array<string, mixed> $field Field.
 	 */
 	public static function render( $field ): void {
-		$on = 'yes' === get_option( self::OPTION, 'no' );
-		echo '<tr valign="top"><th scope="row" class="titledesc"><label for="' . esc_attr( self::CONFIRM_FIELD ) . '">' . esc_html( (string) ( $field['title'] ?? '' ) ) . '</label></th><td class="forminp">';
+		$on    = 'yes' === get_option( self::OPTION, 'no' );
+		$title = esc_html( (string) ( $field['title'] ?? '' ) );
+		// RV-P5-10: switched on there is no input, so the title is no label.
+		echo '<tr valign="top"><th scope="row" class="titledesc">' . ( $on ? $title : '<label for="' . esc_attr( self::CONFIRM_FIELD ) . '">' . $title . '</label>' ) . '</th><td class="forminp">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $title escaped above.
 		if ( $on ) {
 			echo '<p class="description">' . esc_html__( 'Data removal is switched on. Untick the box above and save to keep the data again; no word is needed for that.', 'voucher-captain' ) . '</p>';
 		} else {
