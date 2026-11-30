@@ -630,7 +630,7 @@ final class TopUp {
 		if ( function_exists( 'doing_action' ) && doing_action( 'woocommerce_order_status_' . $order->get_status() ) ) {
 			$this->hold[ $order->get_id() ] = true; // Inside a status transition: change the status once it is through.
 		} elseif ( ! $order->has_status( array( 'on-hold', 'cancelled', 'refunded', 'failed' ) ) ) {
-			$order->update_status( 'on-hold', __( 'A gift card top-up could not be booked.', 'voucher-captain' ) );
+			Coupons\Settlement::review_hold( $order, __( 'A gift card top-up could not be booked.', 'voucher-captain' ) );
 		}
 	}
 
@@ -642,7 +642,7 @@ final class TopUp {
 		unset( $this->hold[ (int) $order_id ] );
 		$order = $order instanceof \WC_Order ? $order : wc_get_order( $order_id );
 		if ( $order instanceof \WC_Order && ! $order->has_status( array( 'on-hold', 'cancelled', 'refunded', 'failed' ) ) ) {
-			$order->update_status( 'on-hold', __( 'A gift card top-up could not be booked.', 'voucher-captain' ) );
+			Coupons\Settlement::review_hold( $order, __( 'A gift card top-up could not be booked.', 'voucher-captain' ) );
 		}
 	}
 

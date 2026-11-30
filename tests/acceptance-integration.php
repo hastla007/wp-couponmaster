@@ -195,6 +195,31 @@ wc_get_order( $part_order->get_id() )->payment_complete( 'txn-part-1' );
 wc_get_order( $part_order->get_id() )->payment_complete( 'txn-part-2' );
 $part_order = wc_get_order( $part_order->get_id() );
 vcap_acc_assert( VCAP\CouponManager::has_shortfall( $part_order ) && 'on-hold' === $part_order->get_status() && ! vcap()->vouchers->for_order( $part_order->get_id() ) && 0.0 === (float) vcap()->vouchers->get( $part_card->id )->balance, 'a partial shortfall stays on hold after a second payment confirmation (nothing issued)' );
+// RV-P2-1: "On hold" chosen as a book-back status (OD-8). The plugin's own review hold for a shortfall books
+// nothing back: the 10 charged stay charged, and accepting the shortfall fulfils with them (no 0-charge order).
+update_option( 'vcap_balance_restore_statuses', array( 'on-hold', 'cancelled', 'refunded', 'failed' ) );
+$rh_card  = vcap_acc_card( 30 );
+$rh_order = wc_create_order();
+$rh_order->add_product( $gc_product, 1 );
+$rh_order->set_billing_email( 'acceptance-review-hold@example.com' );
+$rh_order->calculate_totals();
+$rh_order->apply_coupon( $rh_card->code );
+$rh_left          = vcap()->vouchers->get( $rh_card->id );
+$rh_left->balance = 10.0;
+vcap()->vouchers->update( $rh_left );
+wc_get_order( $rh_order->get_id() )->payment_complete( 'txn-rh' );
+$rh_order   = wc_get_order( $rh_order->get_id() );
+$rh_charged = (array) $rh_order->get_meta( '_vcap_redemptions' );
+vcap_acc_assert( 'on-hold' === $rh_order->get_status() && 0.0 === (float) vcap()->vouchers->get( $rh_card->id )->balance && 10.0 === (float) ( $rh_charged[ wc_format_coupon_code( $rh_card->code ) ] ?? 0 ), 'RV-P2-1: the review hold of a shortfall books nothing back although "On hold" is a book-back status (10 stay charged)' . ' [' . $rh_order->get_status() . ' ' . vcap()->vouchers->get( $rh_card->id )->balance . ' ' . wp_json_encode( $rh_charged ) . ']' );
+wp_set_current_user( 1 );
+( new VCAP\Admin\OrderAdmin( vcap()->vouchers, vcap()->issuer ) )->accept_shortfall( $rh_order );
+wp_set_current_user( 0 );
+$rh_order = wc_get_order( $rh_order->get_id() );
+vcap_acc_assert( 'processing' === $rh_order->get_status() && 0.0 === (float) vcap()->vouchers->get( $rh_card->id )->balance && 10.0 === (float) ( (array) $rh_order->get_meta( '_vcap_redemptions' )[ wc_format_coupon_code( $rh_card->code ) ] ?? 0 ), 'RV-P2-1: accepting the shortfall fulfils the order with the 10 charged (not with 0)' );
+$rh_manual = wc_get_order( $rh_order->get_id() );
+$rh_manual->update_status( 'on-hold', 'Held by a person.' );
+vcap_acc_assert( 10.0 === (float) vcap()->vouchers->get( $rh_card->id )->balance, 'RV-P2-1: an order a person puts on hold still books back when "On hold" is a book-back status (OD-8)' );
+delete_option( 'vcap_balance_restore_statuses' );
 update_option( 'vcap_vouchers_buy_vouchers', 'no' );
 
 // Tax-exclusive shop: a 60 gift card pays 60 of the gross price (not 60 net + 20 % tax) and 60 is deducted.

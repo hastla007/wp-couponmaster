@@ -6582,6 +6582,23 @@ check(
 		&& array( 'cancelled', 'refunded', 'failed' ) === VCAP\Settings::defaults()['vcap_balance_restore_statuses'] && array_keys( $od8_choices ) === array_keys( (array) $od8_opt ),
 	wp_json_encode( array( $od8_choices, $od8_set, $od8_paid, $od8_def ) )
 );
+// RV-P2-1: the plugin's own review hold is marked while the status changes, so Settlement::order_status_changed()
+// books nothing back for it even when "On hold" is a book-back status (OD-8); a person's hold is not marked.
+$rh_seen  = array();
+$rh_order = new class( $rh_seen ) extends WC_Order {
+	public function __construct( private array &$seen ) {}
+	public function get_id() { return 4711; }
+	public function update_status( $to, $note = '' ) { $this->seen[] = array( $to, VCAP\Coupons\Settlement::is_review_hold( 4711 ) ); }
+};
+VCAP\Coupons\Settlement::review_hold( $rh_order, 'Review.' );
+$rh_src = (string) file_get_contents( VCAP_PATH . 'src/Coupons/Settlement.php' );
+check(
+	'RV-P2-1: a review hold of the plugin (shortfall, exchange rate, voucher used elsewhere, top-up) is marked during the status change and never books back; every own on-hold goes through review_hold()',
+	array( array( 'on-hold', true ) ) === $rh_seen && ! VCAP\Coupons\Settlement::is_review_hold( 4711 )
+		&& str_contains( $rh_src, "! ( 'on-hold' === \$to && self::is_review_hold( (int) \$order->get_id() ) )" )
+		&& 0 === preg_match_all( "/update_status\\( 'on-hold'/", $rh_src . file_get_contents( VCAP_PATH . 'src/Issuer.php' ) . file_get_contents( VCAP_PATH . 'src/TopUp.php' ) ) - 1,
+	wp_json_encode( $rh_seen )
+);
 check( 'SET-VC-05: TAX.md section 5 describes the refund and cancellation settings (descriptive, to be checked)', str_contains( $v05_src( 'TAX.md' ), '### 5.3 Einstellungen „Erstattung & Storno“ (SET-VC-05) – zu prüfen' ) );
 $GLOBALS['vcap_test_filters'] = $v05_saved_filters;
 $GLOBALS['vcap_test_options'] = $v05_saved_opts;

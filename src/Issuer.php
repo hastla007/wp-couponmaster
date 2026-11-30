@@ -131,7 +131,7 @@ final class Issuer {
 		unset( $this->fx_hold[ (int) $order_id ] );
 		$order = $order instanceof \WC_Order ? $order : wc_get_order( $order_id );
 		if ( $order instanceof \WC_Order && ! $order->has_status( array( 'on-hold', 'cancelled', 'refunded', 'failed' ) ) ) {
-			$order->update_status( 'on-hold', __( 'Vouchers wait for an exchange rate to the shop currency.', 'voucher-captain' ) );
+			Coupons\Settlement::review_hold( $order, __( 'Vouchers wait for an exchange rate to the shop currency.', 'voucher-captain' ) );
 		}
 	}
 
@@ -187,7 +187,7 @@ final class Issuer {
 		if ( $this->in_transition ) {
 			$this->fx_hold[ $order->get_id() ] = true;
 		} elseif ( ! $order->has_status( array( 'on-hold', 'cancelled', 'refunded', 'failed' ) ) ) {
-			$order->update_status( 'on-hold', __( 'Vouchers wait for an exchange rate to the shop currency.', 'voucher-captain' ) );
+			Coupons\Settlement::review_hold( $order, __( 'Vouchers wait for an exchange rate to the shop currency.', 'voucher-captain' ) );
 		}
 	}
 
