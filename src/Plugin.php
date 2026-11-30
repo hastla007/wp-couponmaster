@@ -155,6 +155,8 @@ final class Plugin {
 		( new OrderReturn( $this->vouchers, $this->coupons ) )->register();
 		$this->payments->register();
 		( new TaxAccounting( $this->vouchers ) )->register(); // M12-28/29/68: VAT rules and accounting bookings.
+		AccountingExport::register(); // RV-P3-4: the financial year start is checked on the page, on import and in WP-CLI.
+		VoucherNumber::register(); // RV-P1-1: switching "Start again at 1" carries the count over.
 		( new CartBlocks( $this->vouchers, $this->payments, $this->store_credit ) )->register();
 		( new GiftCardField( $this->vouchers, $this->payments, $this->store_credit ) )->register();
 		( new API\V1\RestController( $this->redemptions ) )->register();
