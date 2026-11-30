@@ -93,6 +93,9 @@ final class SettingsTransfer {
 		if ( null === $entry ) {
 			return $value;
 		}
+		if ( AccountingExport::OPTION_FY_START === $key && is_scalar( $value ) && '' !== trim( (string) $value ) && ! AccountingExport::valid_fy_start( trim( (string) $value ) ) ) {
+			return AccountingExport::DEFAULT_FY_START; // RV-P3-4: saved before the check – exported as what applies.
+		}
 		if ( self::EXPIRY_RULE === $key ) {
 			if ( in_array( $value, array( 'statutory', 'days' ), true ) ) {
 				return $value;

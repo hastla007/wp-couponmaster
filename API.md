@@ -721,7 +721,8 @@ Every change made this way is in the change log with the source "WP-CLI" (profil
 
 `VCAP\LegalInfo` – block "Issuer and legal texts" in *Settings → Vouchers → General*. Settings (register, section
 General, `legal` = true, all empty by default): `vcap_issuer_name`, `vcap_issuer_address` (lines), `vcap_issuer_contact`,
-`vcap_terms_url`, `vcap_privacy_url`, `vcap_withdrawal_url` (http(s) only, checked on the page and on import/WP-CLI),
+`vcap_terms_url`, `vcap_privacy_url`, `vcap_withdrawal_url` (http(s) only, checked on the page – from the raw input, so
+percent-encoded characters are kept (RV-P1-4) – and on import/WP-CLI),
 `vcap_legal_text` (plain text). Placeholders in PDF templates and voucher emails (`Placeholders::definitions()`, so also
 the PDF designer list and "Available placeholders" of the email settings):
 
@@ -729,7 +730,7 @@ the PDF designer list and "Available placeholders" of the email settings):
 |---|---|---|
 | `{issuer}` | name, address, contact – one per line | site name; WooCommerce store address, always with the country; contact = sender address of the WooCommerce emails (`woocommerce_email_from_address`, OD-4), nothing if that is empty (no other address) |
 | `{legal_text}` | free legal text | nothing |
-| `{terms_url}` | terms and conditions link | WooCommerce terms page (`wc_terms_and_conditions_page_id()`) |
+| `{terms_url}` | terms and conditions link | WooCommerce terms page (`wc_terms_and_conditions_page_id()`) while it is published, else nothing (RV-P3-6) |
 | `{privacy_url}` | privacy policy link | WordPress privacy page (`get_privacy_policy_url()`) |
 | `{withdrawal_url}` | right of withdrawal link | nothing |
 
@@ -737,7 +738,7 @@ The defaults are taken when the voucher is rendered. No default template or emai
 and emails stay unchanged. Translation: WPML via `wpml-config.xml` (admin-texts), Polylang via
 `Compat\Multilingual::OPTIONS` (string translation). The texts are not legally checked (LEGAL_TEXTS.md section 1).
 Accessors: `LegalInfo::issuer()`, `issuer_name()`, `issuer_address()`, `issuer_contact()`, `sender_address()`, `legal_text()`,
-`terms_url()`, `privacy_url()`, `withdrawal_url()`, `placeholders()`.
+`terms_url()`, `terms_page_url()`, `privacy_url()`, `withdrawal_url()`, `placeholders()`.
 
 ### Sequential voucher number (SET-VC-13)
 
@@ -760,13 +761,19 @@ pattern has no `{prefix}`), `vcap_voucher_number_digits` (5, 1–12, leading zer
   `UPDATE … SET option_value = LAST_INSERT_ID(option_value + 1)` and read back with `SELECT LAST_INSERT_ID()` on the
   same connection – the row lock serialises concurrent orders. The increment and the write onto the voucher
   (`UPDATE … SET voucher_number = … WHERE id = … AND voucher_number = ''`) run in one transaction; if the write fails the
-  increment is rolled back. (A gap remains possible only if `wp_options` is not InnoDB.)
+  increment is rolled back. (A gap remains possible only if `wp_options` is not InnoDB.) A number another voucher has
+  already (after a changed pattern or prefix, or from the filter) is skipped: the next counter value is taken (at most
+  `VoucherNumber::MAX_SKIPS` = 100, then the voucher gets no number and a warning is logged). Changing
+  `vcap_voucher_number_reset` from any source (settings page, import, WP-CLI, reset) raises the counter used from then
+  on to at least the current year's count of the other counter (`VoucherNumber::carry_counter()`, hooked to
+  `add_option_` / `update_option_` / `delete_option_vcap_voucher_number_reset`), so `{year}-{number}` does not start at
+  `2026-00001` again (RV-P1-1).
 - **Storage:** column `voucher_number` of the voucher table (schema 1.9.0, indexed), property `Voucher::$voucher_number`.
   `Voucher::to_row()` never writes it (saving a voucher cannot change a number); before the schema step nothing is
   assigned (`Install::voucher_number_ready()`).
 - **Output:** placeholder `{voucher_number}` (PDF templates, emails; '' without a number), column "Voucher no." in the
   voucher list (search finds the exact number) and – only while switched on – in the redemption journal (page and CSV,
-  after "Code") and "Belegfeld 2" of the DATEV export (DATEV length 12, longer numbers are cut; "Belegfeld 1" keeps the
+  after "Code") and "Belegfeld 2" of the DATEV export (DATEV length 12, a longer number keeps its last 12 characters, RV-P1-5; "Belegfeld 1" keeps the
   order number or code). Switched off, journal CSV and DATEV file are byte-identical to before.
 - Helpers: `VoucherNumber::enabled()`, `config()`, `format( $sequence, $year, $config )`, `preview()`, `assign( $voucher )`.
 

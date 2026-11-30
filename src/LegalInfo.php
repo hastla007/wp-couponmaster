@@ -44,7 +44,7 @@ final class LegalInfo {
 	/** Sanitizers of the settings page (Settings::register()). */
 	public static function register_sanitizers(): void {
 		foreach ( self::URL_OPTIONS as $key ) {
-			add_filter( 'woocommerce_admin_settings_sanitize_option_' . $key, array( self::class, 'sanitize_url_option' ), 10, 2 );
+			add_filter( 'woocommerce_admin_settings_sanitize_option_' . $key, array( self::class, 'sanitize_url_option' ), 10, 3 );
 		}
 		foreach ( self::TEXT_OPTIONS as $key ) {
 			add_filter( 'woocommerce_admin_settings_sanitize_option_' . $key, array( self::class, 'sanitize_text' ) );
@@ -66,29 +66,32 @@ final class LegalInfo {
 
 	/**
 	 * WooCommerce filter "woocommerce_admin_settings_sanitize_option_{link option}": an invalid link is not saved
-	 * (the stored value stays) and reported with the field name.
+	 * (the stored value stays), reported with the field name and the field marked. RV-P1-4: the submitted raw value is
+	 * cleaned, not the one WooCommerce cleaned as text (that removes %xx, e.g. of a link with Greek letters).
 	 *
-	 * @param mixed                $value  Submitted value.
-	 * @param array<string, mixed> $option Settings field.
+	 * @param mixed                $value     Value cleaned by WooCommerce.
+	 * @param array<string, mixed> $option    Settings field.
+	 * @param mixed                $raw_value Submitted value.
 	 * @return mixed
 	 */
-	public static function sanitize_url_option( $value, $option = array() ) {
-		$raw   = is_scalar( $value ) ? trim( (string) $value ) : '';
+	public static function sanitize_url_option( $value, $option = array(), $raw_value = null ) {
+		$input = null !== $raw_value ? $raw_value : $value;
+		$raw   = is_scalar( $input ) ? trim( wp_strip_all_tags( (string) $input ) ) : '';
 		$clean = self::clean_url( $raw );
 		if ( '' === $raw || '' !== $clean ) {
 			return $clean;
 		}
-		$key = is_array( $option ) ? (string) ( $option['id'] ?? '' ) : '';
+		$key     = is_array( $option ) ? (string) ( $option['id'] ?? '' ) : '';
+		$message = sprintf(
+			/* translators: 1: setting name, 2: value entered */
+			__( '%1$s "%2$s" was not saved: enter a complete link starting with http:// or https:// (or leave it empty for the default page).', 'voucher-captain' ),
+			is_array( $option ) ? (string) ( $option['title'] ?? $key ) : $key,
+			$raw
+		);
 		if ( class_exists( '\WC_Admin_Settings' ) ) {
-			\WC_Admin_Settings::add_error(
-				sprintf(
-					/* translators: 1: setting name, 2: value entered */
-					__( '%1$s "%2$s" was not saved: enter a complete link starting with https:// (or leave it empty for the default page).', 'voucher-captain' ),
-					is_array( $option ) ? (string) ( $option['title'] ?? $key ) : $key,
-					$raw
-				)
-			);
+			\WC_Admin_Settings::add_error( $message );
 		}
+		SettingsRegistry::flag( $key, $message ); // RV-P5-2: the field is marked on the page shown after saving.
 		return null; // WooCommerce keeps the stored value.
 	}
 
@@ -183,14 +186,21 @@ final class LegalInfo {
 		return self::clean_url( self::text( $key ) );
 	}
 
-	/** {terms_url}: the setting, else the WooCommerce terms and conditions page ('' when none). */
+	/** {terms_url}: the setting, else the WooCommerce terms and conditions page ('' when none is published). */
 	public static function terms_url(): string {
 		$url = self::url( self::TERMS_OPTION );
-		if ( '' === $url && function_exists( 'wc_terms_and_conditions_page_id' ) ) {
-			$page = (int) wc_terms_and_conditions_page_id();
-			$url  = $page > 0 ? (string) get_permalink( $page ) : '';
-		}
-		return $url;
+		return '' === $url ? self::terms_page_url() : $url;
+	}
+
+	/**
+	 * RV-P3-6: link of the WooCommerce terms and conditions page – only while it is published (a draft or a page in
+	 * the trash would be a dead link in PDFs and emails), '' otherwise.
+	 *
+	 * @since 1.3.0
+	 */
+	public static function terms_page_url(): string {
+		$page = function_exists( 'wc_terms_and_conditions_page_id' ) ? (int) wc_terms_and_conditions_page_id() : 0;
+		return $page > 0 && 'publish' === get_post_status( $page ) ? (string) get_permalink( $page ) : '';
 	}
 
 	/** {privacy_url}: the setting, else the WordPress privacy policy page ('' when none is published). */
@@ -232,7 +242,7 @@ final class LegalInfo {
 	 */
 	public static function settings_fields(): array {
 		$store   = self::store_address();
-		$terms   = function_exists( 'wc_terms_and_conditions_page_id' ) && (int) wc_terms_and_conditions_page_id() > 0 ? (string) get_permalink( (int) wc_terms_and_conditions_page_id() ) : '';
+		$terms   = self::terms_page_url();
 		$privacy = function_exists( 'get_privacy_policy_url' ) ? (string) get_privacy_policy_url() : '';
 		$check   = __( 'Not legally checked by the plugin – have it checked for each country you sell to.', 'voucher-captain' );
 		return array(

@@ -136,7 +136,8 @@ final class VoucherAdmin {
 			echo '<input type="hidden" name="product" value="' . esc_attr( (string) absint( $_GET['product'] ) ) . '" />'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
 		wp_nonce_field( 'vcap_bulk', 'vcap_bulk_nonce', false );
-		$table->search_box( __( 'Search code, email, name, order', 'voucher-captain' ), 'vcap-search' );
+		// RV-P5-9: the search also finds the exact voucher number – said so while numbers are given.
+		$table->search_box( \VCAP\VoucherNumber::enabled() && \VCAP\Install::voucher_number_ready() ? __( 'Search code, voucher no., email, name, order', 'voucher-captain' ) : __( 'Search code, email, name, order', 'voucher-captain' ), 'vcap-search' );
 		$table->display();
 		echo '</form></div>';
 	}
@@ -174,6 +175,9 @@ final class VoucherAdmin {
 					<table class="widefat striped" role="presentation">
 						<tr><th><?php esc_html_e( 'Status', 'voucher-captain' ); ?></th><td><mark class="vcap-status vcap-status--<?php echo esc_attr( $v->status ); ?>"><span><?php echo esc_html( $v->status_label() ); ?></span></mark></td></tr>
 						<tr><th><?php esc_html_e( 'Type', 'voucher-captain' ); ?></th><td><?php echo esc_html( Voucher::types()[ $v->type ] ?? $v->type ); ?></td></tr>
+						<?php if ( '' !== $v->voucher_number ) : // RV-P5-9: the sequential voucher number (SET-VC-13). ?>
+							<tr><th><?php esc_html_e( 'Voucher no.', 'voucher-captain' ); ?></th><td><?php echo esc_html( $v->voucher_number ); ?></td></tr>
+						<?php endif; ?>
 						<tr><th><?php esc_html_e( 'Product', 'voucher-captain' ); ?></th><td><?php echo $product ? '<a href="' . esc_url( get_edit_post_link( $v->product_id ) ?: '' ) . '">' . esc_html( $product->get_name() ) . '</a>' : '–'; ?></td></tr>
 						<tr><th><?php esc_html_e( 'Order', 'voucher-captain' ); ?></th><td><?php echo $order ? '<a href="' . esc_url( $order->get_edit_order_url() ) . '">#' . esc_html( $order->get_order_number() ) . '</a>' : '–'; ?></td></tr>
 						<tr><th><?php esc_html_e( 'Value', 'voucher-captain' ); ?></th><td><?php echo 'percent' === $v->discount_type ? esc_html( \VCAP\Format::percent( $v->initial_amount ) ) : wp_kses_post( wc_price( $v->initial_amount, array( 'currency' => $v->currency ) ) ); ?></td></tr>
