@@ -493,10 +493,6 @@ msgstr "Komma (,)"
 msgid "Tab"
 msgstr "Tabulator"
 
-#: src/AccountingExport.php:206
-msgid "Automatic: a semicolon for languages with a decimal comma (e.g. German), else a comma – what spreadsheets there open in columns."
-msgstr "Automatisch: ein Semikolon für Sprachen mit Dezimalkomma (z. B. Deutsch), sonst ein Komma – so öffnen Tabellenprogramme dort die Datei in Spalten."
-
 #: src/AccountingExport.php:212
 msgid "CSV decimal separator"
 msgstr "CSV-Dezimaltrennzeichen"
@@ -560,10 +556,6 @@ msgstr "Anzeigen"
 #: src/AccountingExport.php:257 src/TemplatePostType.php:395
 msgid "Hide"
 msgstr "Ausblenden"
-
-#: src/AccountingExport.php:259
-msgid "The block \"Accounting export (DATEV)\" is a German format for tax advisers. Automatic: shown for the country profile Germany, shops based in Germany and shops that saved DATEV values. Hidden values are kept."
-msgstr "Der Block „Buchhaltungsexport (DATEV)“ ist ein deutsches Format für die Steuerberatung. Automatisch: angezeigt beim Länderprofil Deutschland, bei Shops mit Sitz in Deutschland und bei Shops mit gespeicherten DATEV-Werten. Ausgeblendete Werte bleiben erhalten."
 
 #. translators: 1: number of codes created, 2: error message
 #: src/Admin/CampaignAdmin.php:66
@@ -1610,14 +1602,6 @@ msgstr "Als erledigt markieren"
 #: src/Admin/Onboarding.php:267
 msgid "Hide this checklist"
 msgstr "Diese Checkliste ausblenden"
-
-#. translators: %d: number of days
-#: src/Admin/Onboarding.php:301
-#, php-format
-msgid "Vouchers of products without their own expiry are valid for %d day (stored default from before the statutory validity existed). In Germany vouchers are valid for 3 years to the end of the year by law; shorter periods can be invalid towards consumers. Which default should apply?"
-msgid_plural "Vouchers of products without their own expiry are valid for %d days (stored default from before the statutory validity existed). In Germany vouchers are valid for 3 years to the end of the year by law; shorter periods can be invalid towards consumers. Which default should apply?"
-msgstr[0] "Gutscheine von Produkten ohne eigenes Ablaufdatum sind %d Tag gültig (gespeicherter Standardwert aus der Zeit vor der gesetzlichen Gültigkeit). In Deutschland sind Gutscheine gesetzlich 3 Jahre zum Jahresende gültig; kürzere Fristen können gegenüber Verbrauchern unwirksam sein. Welcher Standardwert soll gelten?"
-msgstr[1] "Gutscheine von Produkten ohne eigenes Ablaufdatum sind %d Tage gültig (gespeicherter Standardwert aus der Zeit vor der gesetzlichen Gültigkeit). In Deutschland sind Gutscheine gesetzlich 3 Jahre zum Jahresende gültig; kürzere Fristen können gegenüber Verbrauchern unwirksam sein. Welcher Standardwert soll gelten?"
 
 #: src/Admin/Onboarding.php:302
 msgid "Use the statutory validity"
@@ -3519,12 +3503,6 @@ msgid_plural "%1$d vouchers could not be fully reactivated (status or WooCommerc
 msgstr[0] "%1$d Gutschein konnte nicht vollständig reaktiviert werden (Status oder WooCommerce-Code) – prüfen Sie seinen Verlauf: %2$s"
 msgstr[1] "%1$d Gutscheine konnten nicht vollständig reaktiviert werden (Status oder WooCommerce-Code) – prüfen Sie ihren Verlauf: %2$s"
 
-#. translators: 1: number of days, 2: latest allowed date
-#: src/Admin/VoucherAdmin.php:1180
-#, php-format
-msgid "Staff may extend a validity by at most %1$d days (latest date for this voucher: %2$s). The voucher was not saved."
-msgstr "Mitarbeiter dürfen eine Gültigkeit um höchstens %1$d Tage verlängern (spätestes Datum für diesen Gutschein: %2$s). Der Gutschein wurde nicht gespeichert."
-
 #. translators: %s: date entered
 #: src/Admin/VoucherAdmin.php:1204
 #, php-format
@@ -3559,14 +3537,6 @@ msgid_plural "%d vouchers could not be saved."
 msgstr[0] "%d Gutschein konnte nicht gespeichert werden."
 msgstr[1] "%d Gutscheine konnten nicht gespeichert werden."
 
-#. translators: 1: number of vouchers, 2: number of days
-#: src/Admin/VoucherAdmin.php:1259
-#, php-format
-msgid "%1$d voucher was not extended: staff may extend a validity by at most %2$d days from its current expiry date or today."
-msgid_plural "%1$d vouchers were not extended: staff may extend a validity by at most %2$d days from its current expiry date or today."
-msgstr[0] "%1$d Gutschein wurde nicht verlängert: Mitarbeiter dürfen eine Gültigkeit um höchstens %2$d Tage ab dem bisherigen Ablaufdatum oder ab heute verlängern."
-msgstr[1] "%1$d Gutscheine wurden nicht verlängert: Mitarbeiter dürfen eine Gültigkeit um höchstens %2$d Tage ab dem bisherigen Ablaufdatum oder ab heute verlängern."
-
 #: src/Admin/VoucherAdmin.php:1280
 msgid "No reminder was sent: with \"Never expire\" (Settings → General → When the validity ends) vouchers do not expire."
 msgstr "Es wurde keine Erinnerung versandt: Mit „Laufen nie ab“ (Einstellungen → Allgemein → Wenn die Gültigkeit endet) laufen Gutscheine nicht ab."
@@ -3586,14 +3556,6 @@ msgid "%d expiry reminder sent."
 msgid_plural "%d expiry reminders sent."
 msgstr[0] "%d Ablauf-Erinnerung gesendet."
 msgstr[1] "%d Ablauf-Erinnerungen gesendet."
-
-#. translators: %d: number of vouchers
-#: src/Admin/VoucherAdmin.php:1315
-#, php-format
-msgid "%d voucher was skipped: it does not expire, is not active, has nothing left or no valid address."
-msgid_plural "%d vouchers were skipped: they do not expire, are not active, have nothing left or no valid address."
-msgstr[0] "%d Gutschein wurde übersprungen: Er läuft nicht ab, ist nicht aktiv, hat keinen Restwert oder keine gültige Adresse."
-msgstr[1] "%d Gutscheine wurden übersprungen: Sie laufen nicht ab, sind nicht aktiv, haben keinen Restwert oder keine gültige Adresse."
 
 #. translators: %d: number of vouchers
 #: src/Admin/VoucherAdmin.php:1319
@@ -8553,12 +8515,6 @@ msgstr "Gutschein %1$s: Der gespeicherte Restwert (%2$s %4$s) weicht vom Verlauf
 msgid "Order amount"
 msgstr "Bestellbetrag"
 
-#. translators: 1: setting name, 2: value entered
-#: src/LegalInfo.php:86
-#, php-format
-msgid "%1$s \"%2$s\" was not saved: enter a complete link starting with https:// (or leave it empty for the default page)."
-msgstr "%1$s „%2$s“ wurde nicht gespeichert: Geben Sie einen vollständigen Link ein, der mit https:// beginnt (oder lassen Sie das Feld für die Standardseite leer)."
-
 #: src/LegalInfo.php:237
 msgid "Not legally checked by the plugin – have it checked for each country you sell to."
 msgstr "Vom Plugin nicht rechtlich geprüft – lassen Sie es für jedes Land prüfen, in das Sie verkaufen."
@@ -10845,14 +10801,6 @@ msgstr "Verbrauchte Aufladungen erstatten"
 msgid "Allow refunding a gift card top-up whose value was already spent from the card. Off (default): at most what is still on the card can be refunded."
 msgstr "Erlaubt, eine Aufladung zu erstatten, deren Wert bereits von der Geschenkkarte ausgegeben wurde. Aus (Standard): Erstattet werden kann höchstens der Restwert, der noch auf der Karte ist."
 
-#: src/Settings.php:891
-msgid "Refund below a used bonus"
-msgstr "Erstattung trotz eingelöster Prämie"
-
-#: src/Settings.php:892
-msgid "Allow a refund that takes an order below a promotion's threshold while its bonus voucher was already used. Off (default): at most \"order rest minus used bonus\" can be refunded."
-msgstr "Erlaubt eine Erstattung, die eine Bestellung unter die Schwelle einer Aktion bringt, obwohl ihr Prämiengutschein schon eingelöst wurde. Aus (Standard): Erstattet werden kann höchstens „Restbetrag der Bestellung minus eingelöste Prämie“."
-
 #: src/Settings.php:896
 msgid "Refund guest orders as gift card"
 msgstr "Gastbestellungen als Geschenkkarte erstatten"
@@ -10947,10 +10895,6 @@ msgstr "Optional, für Shops, die in mehrere Länder verkaufen. Eine Zeile je La
 msgid "Statutory validity per country"
 msgstr "Gesetzliche Gültigkeit pro Land"
 
-#: src/Settings.php:1074
-msgid "Optional. One row per country: years (0 = never expires), \"to the end of the year\", and where the rule comes from. Used for vouchers with the statutory validity; overrides the verified defaults (Germany 3 years to the end of the year, Austria 30 years). Countries without a rule use 3 years to the end of the year. To remove a row, use \"Remove\" or empty its fields. The rules are not legally checked by the plugin – have them checked for each country."
-msgstr "Optional. Eine Zeile je Land: Jahre (0 = läuft nie ab), „zum Jahresende“ und woher die Regel stammt. Gilt für Gutscheine mit gesetzlicher Gültigkeit und ersetzt die geprüften Vorgaben (Deutschland 3 Jahre zum Jahresende, Österreich 30 Jahre). Länder ohne Regel nutzen 3 Jahre zum Jahresende. Um eine Zeile zu entfernen, nutzen Sie „Entfernen“ oder leeren Sie ihre Felder. Die Regeln werden vom Plugin nicht rechtlich geprüft – lassen Sie sie für jedes Land prüfen."
-
 #: src/Settings.php:1083
 msgid "PDF template of voucher products without a template of their own (product → Voucher settings). \"— None —\" uses the built-in layout."
 msgstr "PDF-Vorlage für Gutscheinprodukte ohne eigene Vorlage (Produkt → Gutschein-Einstellungen). „— Keine —“ nutzt das eingebaute Layout."
@@ -10958,10 +10902,6 @@ msgstr "PDF-Vorlage für Gutscheinprodukte ohne eigene Vorlage (Produkt → Guts
 #: src/Settings.php:1089
 msgid "Default validity"
 msgstr "Standard-Gültigkeit"
-
-#: src/Settings.php:1092
-msgid "Statutory default for the buyer's country (Germany: 3 years to the end of the year, Austria: 30 years)"
-msgstr "Gesetzliche Vorgabe für das Land des Käufers (Deutschland: 3 Jahre zum Jahresende, Österreich: 30 Jahre)"
 
 #: src/Settings.php:1093
 msgid "Fixed number of days (below)"
@@ -10983,14 +10923,6 @@ msgstr "Gilt bei „Feste Anzahl Tage“, wenn ein Produkt keine eigene Gültigk
 msgid "When the validity ends"
 msgstr "Wenn die Gültigkeit endet"
 
-#: src/Settings.php:1114
-msgid "Not legally or tax checked: booking off an expired value is income, and consumer law may forbid short validity periods. Have the choice checked for your country."
-msgstr "Nicht rechtlich oder steuerlich geprüft: Das Ausbuchen eines abgelaufenen Werts ist Ertrag, und das Verbraucherrecht kann kurze Gültigkeitsfristen verbieten. Lassen Sie die Wahl für Ihr Land prüfen."
-
-#: src/Settings.php:1123
-msgid "Expire on the expiry date (remaining value booked off)"
-msgstr "Verfallen am Ablaufdatum (Restwert wird ausgebucht)"
-
 #: src/Settings.php:1124
 msgid "Grace period: still redeemable for the days below"
 msgstr "Kulanzfrist: noch die unten angegebenen Tage einlösbar"
@@ -10998,10 +10930,6 @@ msgstr "Kulanzfrist: noch die unten angegebenen Tage einlösbar"
 #: src/Settings.php:1125
 msgid "Never expire: the expiry date is only shown as a notice"
 msgstr "Laufen nie ab: Das Ablaufdatum ist nur ein Hinweis"
-
-#: src/Settings.php:1127
-msgid "In the grace period the voucher is still accepted in the cart, at the counter and through the redemption API, with a notice; its remaining value is booked off only when the grace period ends. With \"Never expire\" nothing is booked off. Vouchers that already expired stay expired – extend them by hand."
-msgstr "In der Kulanzfrist wird der Gutschein im Warenkorb, an der Kassa und über die Einlöse-API mit einem Hinweis weiter angenommen; sein Restwert wird erst nach Ende der Kulanzfrist ausgebucht. Bei „Laufen nie ab“ wird nichts ausgebucht. Bereits abgelaufene Gutscheine bleiben abgelaufen – verlängern Sie sie von Hand."
 
 #: src/Settings.php:1127
 msgid "With \"Never expire\" no expiry reminders are sent."
@@ -11018,10 +10946,6 @@ msgstr "Nur bei „Kulanzfrist“: Tage nach dem Ablaufdatum, in denen der Gutsc
 #: src/Settings.php:1142
 msgid "Staff may extend the validity by up to (days)"
 msgstr "Mitarbeiter dürfen die Gültigkeit verlängern um bis zu (Tage)"
-
-#: src/Settings.php:1145
-msgid "Limit for extending a voucher by hand (voucher edit and bulk action \"Extend validity\"), counted from its current expiry date or today, whichever is later. 0 = no limit."
-msgstr "Grenze für das Verlängern eines Gutscheins von Hand (Gutschein bearbeiten und Sammelaktion „Gültigkeit verlängern“), gezählt ab dem bisherigen Ablaufdatum oder ab heute, je nachdem, was später ist. 0 = keine Grenze."
 
 #: src/Settings.php:1152
 msgid "Abuse protection"
@@ -13037,12 +12961,6 @@ msgstr "Gutscheine können nur in %1$s gekauft werden. Bitte wechseln Sie die W�
 msgid "%s (supported: amounts paid in another currency are converted with the exchange rate of the sale)."
 msgstr "%s (unterstützt: Beträge in einer anderen Währung werden mit dem Wechselkurs des Verkaufs umgerechnet)."
 
-#. translators: %s: name of the currency switcher plugin
-#: src/VoucherCurrency.php:127
-#, php-format
-msgid "%s – not supported: voucher sales in another currency are held until an exchange rate is known (filter vcap_amount_to_base_currency)."
-msgstr "%s – nicht unterstützt: Gutscheinverkäufe in einer anderen Währung werden angehalten, bis ein Wechselkurs bekannt ist (Filter vcap_amount_to_base_currency)."
-
 #: src/VoucherCurrency.php:129
 msgid "None detected – the shop sells in one currency."
 msgstr "Keines erkannt – der Shop verkauft in einer Währung."
@@ -13418,3 +13336,92 @@ msgstr "Einstellungen der Erweiterungen"
 
 msgid "This setting of an add-on could not be shown."
 msgstr "Diese Einstellung einer Erweiterung konnte nicht angezeigt werden."
+
+msgid "Refund below a promotion threshold after its bonus was used"
+msgstr "Erstattung trotz eingelöster Prämie"
+
+msgid "Allow a refund that takes an order below a promotion's threshold while its bonus voucher was already used. Off (default): at most \"remaining order total minus the bonus already used\" can be refunded."
+msgstr "Erlaubt eine Erstattung, die eine Bestellung unter die Schwelle einer Aktion bringt, obwohl ihr Prämiengutschein schon eingelöst wurde. Aus (Standard): Erstattet werden kann höchstens „Restbetrag der Bestellung minus eingelöste Prämie“."
+
+msgid "Not legally or tax checked: writing off an expired value is income, and consumer law may forbid short validity periods. Have the choice checked for your country."
+msgstr "Nicht rechtlich oder steuerlich geprüft: Das Ausbuchen eines abgelaufenen Werts ist Ertrag, und das Verbraucherrecht kann kurze Gültigkeitsfristen verbieten. Lassen Sie die Wahl für Ihr Land prüfen."
+
+msgid "Expire on the expiry date (remaining value written off)"
+msgstr "Verfallen am Ablaufdatum (Restwert wird ausgebucht)"
+
+msgid "In the grace period the voucher is still accepted in the cart, at the counter and through the redemption API, with a notice; its remaining value is written off only when the grace period ends. With \"Never expire\" nothing is written off. Vouchers that already expired stay expired – extend them by hand."
+msgstr "In der Kulanzfrist wird der Gutschein im Warenkorb, an der Kassa und über die Einlöse-API mit einem Hinweis weiter angenommen; sein Restwert wird erst nach Ende der Kulanzfrist ausgebucht. Bei „Laufen nie ab“ wird nichts ausgebucht. Bereits abgelaufene Gutscheine bleiben abgelaufen – verlängern Sie sie von Hand."
+
+msgid "%1$s (%2$s) is set by the network administrator and cannot be changed on this site."
+msgstr "%1$s (%2$s) ist vom Netzwerk-Administrator festgelegt und kann auf dieser Website nicht geändert werden."
+
+msgid "%1$s is %2$s in the file and is read as %3$s, the smallest value this version allows."
+msgstr "%1$s ist in der Datei %2$s und wird als %3$s gelesen, der kleinste Wert, den diese Version zulässt."
+
+msgid "letters, digits, dot, hyphen and underscore (up to 20 characters)"
+msgstr "Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich (bis 20 Zeichen)"
+
+msgid "%1$s \"%2$s\" was not saved: use only letters, digits, dot, hyphen and underscore (up to 20 characters)."
+msgstr "%1$s „%2$s“ wurde nicht gespeichert: Verwenden Sie nur Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich (bis zu 20 Zeichen)."
+
+msgid "Optional. One row per country: years (0 = never expires), \"to the end of the year\", and where the rule comes from. Used for vouchers with the statutory validity; overrides the defaults the plugin applies (Germany 3 years to the end of the year, Austria 30 years – applied, not legally checked). Countries without a rule use 3 years to the end of the year. To remove a row, use \"Remove\" or empty its fields. The rules are not legally checked by the plugin – have them checked for each country."
+msgstr "Optional. Eine Zeile je Land: Jahre (0 = läuft nie ab), „zum Jahresende“ und woher die Regel stammt. Gilt für Gutscheine mit gesetzlicher Gültigkeit und ersetzt die Vorgaben, die das Plugin anwendet (Deutschland 3 Jahre zum Jahresende, Österreich 30 Jahre – angewendet, rechtlich nicht geprüft). Länder ohne Regel nutzen 3 Jahre zum Jahresende. Um eine Zeile zu entfernen, nutzen Sie „Entfernen“ oder leeren Sie ihre Felder. Die Regeln werden vom Plugin nicht rechtlich geprüft – lassen Sie sie für jedes Land prüfen."
+
+msgid "Statutory default for the buyer's country (Germany: 3 years to the end of the year, Austria: 30 years; applied, not legally checked)"
+msgstr "Gesetzliche Vorgabe für das Land des Käufers (Deutschland: 3 Jahre zum Jahresende, Österreich: 30 Jahre; angewendet, rechtlich nicht geprüft)"
+
+msgid "Vouchers of products without their own expiry are valid for %d day (stored default from before the statutory validity existed). For Germany the plugin applies 3 years to the end of the year as the statutory validity (not legally checked); shorter periods can be invalid towards consumers. Which default should apply?"
+msgid_plural "Vouchers of products without their own expiry are valid for %d days (stored default from before the statutory validity existed). For Germany the plugin applies 3 years to the end of the year as the statutory validity (not legally checked); shorter periods can be invalid towards consumers. Which default should apply?"
+msgstr[0] "Gutscheine von Produkten ohne eigenes Ablaufdatum sind %d Tag gültig (gespeicherter Standardwert aus der Zeit vor der gesetzlichen Gültigkeit). Für Deutschland wendet das Plugin 3 Jahre zum Jahresende als gesetzliche Gültigkeit an (rechtlich nicht geprüft); kürzere Fristen können gegenüber Verbrauchern unwirksam sein. Welcher Standardwert soll gelten?"
+msgstr[1] "Gutscheine von Produkten ohne eigenes Ablaufdatum sind %d Tage gültig (gespeicherter Standardwert aus der Zeit vor der gesetzlichen Gültigkeit). Für Deutschland wendet das Plugin 3 Jahre zum Jahresende als gesetzliche Gültigkeit an (rechtlich nicht geprüft); kürzere Fristen können gegenüber Verbrauchern unwirksam sein. Welcher Standardwert soll gelten?"
+
+msgid "%1$s \"%2$s\" was not saved: enter a complete link starting with http:// or https:// (or leave it empty for the default page)."
+msgstr "%1$s „%2$s“ wurde nicht gespeichert: Geben Sie einen vollständigen Link ein, der mit http:// oder https:// beginnt (oder lassen Sie das Feld für die Standardseite leer)."
+
+msgid "%1$s \"%2$s\" was not saved: enter month and day as MMDD, e.g. 0101 for 1 January or 0701 for 1 July (29 February is not possible)."
+msgstr "%1$s „%2$s“ wurde nicht gespeichert: Geben Sie Monat und Tag als MMTT ein, z. B. 0101 für den 1. Jänner oder 0701 für den 1. Juli (der 29. Februar ist nicht möglich)."
+
+msgid "month and day as MMDD, e.g. 0101 or 0701 (not 0229)"
+msgstr "Monat und Tag als MMTT, z. B. 0101 oder 0701 (nicht 0229)"
+
+msgid "Automatic: a semicolon when amounts get a decimal comma (the decimal separator below, or by your language, e.g. German), else a comma – what spreadsheets then open in columns."
+msgstr "Automatisch: ein Semikolon, wenn Beträge ein Dezimalkomma bekommen (Dezimaltrennzeichen unten oder nach Ihrer Sprache, z. B. Deutsch), sonst ein Komma – so öffnen Tabellenprogramme die Datei in Spalten."
+
+msgid "The block \"Accounting export (DATEV)\" is a German format for tax advisers. Automatic: shown for the country profile Germany, shops based in Germany and shops that saved a DATEV consultant or client number. Hidden values are kept."
+msgstr "Der Block „Buchhaltungsexport (DATEV)“ ist ein deutsches Format für die Steuerberatung. Automatisch: angezeigt beim Länderprofil Deutschland, bei Shops mit Sitz in Deutschland und bei Shops mit gespeicherter DATEV-Berater- oder Mandantennummer. Ausgeblendete Werte bleiben erhalten."
+
+msgid "Search code, voucher no., email, name, order"
+msgstr "Code, Gutschein-Nr., E-Mail, Name, Bestellung suchen"
+
+msgid "Staff may extend a validity by at most %1$s from its original expiry date or today (latest date for this voucher: %2$s). The voucher was not saved."
+msgstr "Mitarbeiter dürfen eine Gültigkeit um höchstens %1$s ab dem ursprünglichen Ablaufdatum oder ab heute verlängern (spätestes Datum für diesen Gutschein: %2$s). Der Gutschein wurde nicht gespeichert."
+
+msgid "%d day"
+msgid_plural "%d days"
+msgstr[0] "%d Tag"
+msgstr[1] "%d Tage"
+
+msgid "%1$d voucher was not extended: staff may extend a validity by at most %2$s from its original expiry date or today."
+msgid_plural "%1$d vouchers were not extended: staff may extend a validity by at most %2$s from their original expiry date or today."
+msgstr[0] "%1$d Gutschein wurde nicht verlängert: Mitarbeiter dürfen eine Gültigkeit um höchstens %2$s ab dem ursprünglichen Ablaufdatum oder ab heute verlängern."
+msgstr[1] "%1$d Gutscheine wurden nicht verlängert: Mitarbeiter dürfen eine Gültigkeit um höchstens %2$s ab dem ursprünglichen Ablaufdatum oder ab heute verlängern."
+
+msgid "%d voucher was skipped: it does not expire, its expiry date has passed, it is not active, has nothing left or no valid address."
+msgid_plural "%d vouchers were skipped: they do not expire, their expiry date has passed, they are not active, have nothing left or no valid address."
+msgstr[0] "%d Gutschein wurde übersprungen: Er läuft nicht ab, sein Ablaufdatum ist vorbei, er ist nicht aktiv, hat keinen Restwert oder keine gültige Adresse."
+msgstr[1] "%d Gutscheine wurden übersprungen: Sie laufen nicht ab, ihr Ablaufdatum ist vorbei, sie sind nicht aktiv, haben keinen Restwert oder keine gültige Adresse."
+
+msgid "Limit for extending a voucher by hand (voucher edit and bulk action \"Extend validity\"), counted from its original expiry date (before the first change by hand) or today, whichever is later, for all changes together. Users who may manage WooCommerce (and so change this setting) are not limited. 0 = no limit."
+msgstr "Grenze für das Verlängern eines Gutscheins von Hand (Gutschein bearbeiten und Sammelaktion „Gültigkeit verlängern“), gezählt ab dem ursprünglichen Ablaufdatum (vor der ersten Änderung von Hand) oder ab heute, je nachdem, was später ist, für alle Änderungen zusammen. Benutzer, die WooCommerce verwalten dürfen (und damit diese Einstellung ändern können), sind ausgenommen. 0 = keine Grenze."
+
+msgid "%s – not supported: voucher sales in another currency are held until an add-on or your developer provides an exchange rate."
+msgstr "%s – nicht unterstützt: Gutscheinverkäufe in einer anderen Währung werden angehalten, bis eine Erweiterung oder Ihre Entwicklerin bzw. Ihr Entwickler einen Wechselkurs liefert."
+
+msgid "Text of the checkbox: only plain text of up to %d characters is stored – HTML and anything beyond were removed. Please check the saved text."
+msgstr "Text des Kästchens: Gespeichert wird nur reiner Text mit bis zu %d Zeichen – HTML und alles darüber hinaus wurden entfernt. Bitte prüfen Sie den gespeicherten Text."
+
+msgid "Voucher settings backups"
+msgstr "Sicherungen der Gutschein-Einstellungen"
+
+msgid "Voucher country profile applied"
+msgstr "Übernommenes Länderprofil für Gutscheine"
