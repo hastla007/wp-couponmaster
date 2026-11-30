@@ -18,7 +18,11 @@ defined( 'ABSPATH' ) || exit;
  * The printed expiry date stays the date stored on the voucher; only the moment it counts as expired moves. Vouchers
  * that already expired before the setting was changed stay expired (extend them by hand).
  *
- * "vcap_expiry_staff_extension_days" limits how far staff may extend a validity by hand (0 = no limit, as before).
+ * "vcap_expiry_staff_extension_days" limits how far staff may extend a validity by hand (0 = no limit, as before):
+ * counted from the date the voucher had before staff first changed it, over all changes together (RV-P4-1); users
+ * who may manage WooCommerce (and so change the setting) are not limited.
+ *
+ * Grace days and extension days are calendar days in the shop's time zone (RV-P2-4).
  *
  * Legal and tax weight (derecognition is income; consumer law of the country): not legally checked (TAX.md 6.1a).
  */
@@ -86,7 +90,21 @@ final class ExpiryPolicy {
 		if ( self::NEVER === $behaviour ) {
 			return null;
 		}
-		return self::GRACE === $behaviour ? $date + self::grace_days() * DAY_IN_SECONDS : $date;
+		return self::GRACE === $behaviour ? self::add_local_days( $date, self::grace_days() ) : $date;
+	}
+
+	/**
+	 * RV-P2-4: a Unix time plus whole calendar days in the shop's time zone – the same local time of day, also across
+	 * a change to or from summer time (a fixed 86 400 seconds per day would move it by an hour).
+	 *
+	 * @since 1.3.0
+	 */
+	public static function add_local_days( int $time, int $days ): int {
+		if ( 0 === $days ) {
+			return $time;
+		}
+		$local = ( new \DateTimeImmutable( '@' . $time ) )->setTimezone( wp_timezone() )->modify( sprintf( '%+d days', $days ) );
+		return $local ? $local->getTimestamp() : $time + $days * DAY_IN_SECONDS;
 	}
 
 	/** Whether a voucher with this expiry date counts as expired now (Voucher::is_expired()). */
@@ -115,7 +133,7 @@ final class ExpiryPolicy {
 			return self::NO_CUTOFF;
 		}
 		$time = strtotime( $at . ' UTC' );
-		return gmdate( 'Y-m-d H:i:s', ( false === $time ? time() : $time ) - self::grace_days() * DAY_IN_SECONDS );
+		return gmdate( 'Y-m-d H:i:s', self::add_local_days( false === $time ? time() : $time, -self::grace_days() ) );
 	}
 
 	/** Whether the daily maintenance marks overdue vouchers as expired (and books their value off) at all. */
@@ -193,8 +211,9 @@ final class ExpiryPolicy {
 	public static function staff_extension_days(): int {
 		/**
 		 * Days staff may extend the validity of a voucher by hand (voucher edit and bulk action "Extend validity"),
-		 * counted from its current expiry date or today, whichever is later. 0 = no limit. Gets the setting; the
-		 * filter wins.
+		 * counted from the expiry date it had before staff first changed it, or today, whichever is later – over
+		 * all changes together. Users who may manage WooCommerce are not limited. 0 = no limit. Gets the setting;
+		 * the filter wins.
 		 *
 		 * @since 1.3.0
 		 * @param int $days Days, 0 = no limit.
@@ -203,16 +222,38 @@ final class ExpiryPolicy {
 	}
 
 	/**
-	 * Latest expiry (Unix time) staff may set for this voucher: the later of its current expiry date and now, plus the
-	 * extension days, to the end of that day. Null = no limit.
+	 * Latest expiry (Unix time) staff may set for this voucher: the later of its original expiry date
+	 * (staff_extension_base()) and now, plus the extension days (calendar days in the shop's time zone), to the end
+	 * of that local day. Null = no limit (no extension days, or a user who may manage WooCommerce).
 	 */
 	public static function staff_extension_limit( Voucher $voucher ): ?int {
 		$days = self::staff_extension_days();
-		if ( $days <= 0 ) {
+		if ( $days <= 0 || current_user_can( 'manage_woocommerce' ) ) {
+			// RV-P4-1: the limit is for staff with voucher rights only; whoever may manage WooCommerce can lift it anyway.
 			return null;
 		}
-		$current = $voucher->expires_at ? (int) strtotime( $voucher->expires_at . ' UTC' ) : 0;
-		return max( $current, time() ) + $days * DAY_IN_SECONDS + DAY_IN_SECONDS - 1;
+		$base = self::staff_extension_base( $voucher );
+		$from = max( $base ? (int) strtotime( $base . ' UTC' ) : 0, time() );
+		$end  = ( new \DateTimeImmutable( '@' . self::add_local_days( $from, $days ) ) )->setTimezone( wp_timezone() )->setTime( 23, 59, 59 );
+		return $end->getTimestamp();
+	}
+
+	/**
+	 * RV-P4-1: the expiry date (UTC) the extension limit counts from – the date the voucher had before staff first
+	 * changed it by hand (voucher edit or bulk action "Extend validity", read from its history), else its current
+	 * date. Repeated extensions so add up to the limit at most instead of the limit per step.
+	 *
+	 * @since 1.3.0
+	 */
+	public static function staff_extension_base( Voucher $voucher ): ?string {
+		if ( $voucher->id > 0 ) {
+			$repo     = function_exists( 'vcap' ) && isset( vcap()->vouchers ) ? vcap()->vouchers : new VoucherRepository();
+			$original = $repo->expiry_before_staff_edits( $voucher->id );
+			if ( null !== $original ) {
+				return $original;
+			}
+		}
+		return $voucher->expires_at;
 	}
 
 	/**

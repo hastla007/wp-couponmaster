@@ -6582,6 +6582,129 @@ check(
 		&& array( 'cancelled', 'refunded', 'failed' ) === VCAP\Settings::defaults()['vcap_balance_restore_statuses'] && array_keys( $od8_choices ) === array_keys( (array) $od8_opt ),
 	wp_json_encode( array( $od8_choices, $od8_set, $od8_paid, $od8_def ) )
 );
+// RV group C
+// RV group C: expiry behaviour in retention, delivery and reminders; staff extension limit.
+echo "RV group C: expiry behaviour, staff extension\n";
+$rvc_opts    = $GLOBALS['vcap_test_options'] ?? array();
+$rvc_filters = $GLOBALS['vcap_test_filters'] ?? array();
+$rvc_users   = $GLOBALS['vcap_test_users'] ?? array();
+$rvc_wpdb    = $GLOBALS['wpdb'] ?? null;
+$rvc_set     = static function ( array $values ): void {
+	foreach ( $values as $k => $v ) {
+		if ( null === $v ) {
+			unset( $GLOBALS['vcap_test_options'][ $k ] );
+		} else {
+			$GLOBALS['vcap_test_options'][ $k ] = $v;
+		}
+	}
+};
+$rvc_src = static fn( string $file ): string => (string) file_get_contents( VCAP_PATH . $file );
+// RV-P2-2: retention counts "expired N days ago" from the end under the expiry behaviour.
+$GLOBALS['wpdb'] = new VCAP_Test_Wpdb();
+$rvc_repo        = new VCAP\VoucherRepository();
+$rvc_anon        = static function ( string $behaviour ) use ( $rvc_repo, $rvc_set ): string {
+	$rvc_set( array( 'vcap_expiry_behaviour' => $behaviour ) );
+	$GLOBALS['wpdb']->log = array();
+	$rvc_repo->anonymise_older_than( 30 );
+	foreach ( $GLOBALS['wpdb']->log as $q ) {
+		if ( preg_match( "/WHERE v\\.expires_at < '([^']+)'/", $q, $m ) ) {
+			return $m[1];
+		}
+	}
+	return '';
+};
+$rvc_cut = array( $rvc_anon( 'expires' ), $rvc_anon( 'grace' ), $rvc_anon( 'never' ) );
+check(
+	'RV-P2-2: retention anonymises by expiry date only when the voucher really ended – "expires": 30 days after the date, "grace" (30 days): 30 days after the grace period, "never": never by date (status branch unchanged)',
+	abs( strtotime( $rvc_cut[0] . ' UTC' ) - ( time() - 30 * DAY_IN_SECONDS ) ) < 10 && abs( strtotime( $rvc_cut[1] . ' UTC' ) - ( time() - 60 * DAY_IN_SECONDS ) ) < 2 * HOUR_IN_SECONDS + 10 && '1000-01-01 00:00:00' === $rvc_cut[2]
+		&& str_contains( $rvc_src( 'src/VoucherRepository.php' ), '$expiry_cutoff = ExpiryPolicy::sql_cutoff( $cutoff );' ) && 4 === substr_count( $rvc_src( 'src/VoucherRepository.php' ), '$expiry_cutoff' ) - 1,
+	json_encode( $rvc_cut )
+);
+// RV-P2-4: grace and extension days are calendar days in the shop's time zone (stub: Europe/Vienna).
+$rvc_set( array( 'vcap_expiry_behaviour' => 'grace', 'vcap_expiry_grace_days' => '30' ) );
+$rvc_end    = VCAP\ExpiryPolicy::ends_at( '2090-03-20 22:59:59' ); // 20.03.2090 23:59:59 CET.
+$rvc_cutoff = VCAP\ExpiryPolicy::sql_cutoff( '2090-04-19 21:59:59' );
+$rvc_set( array( 'vcap_expiry_behaviour' => null, 'vcap_expiry_staff_extension_days' => '30' ) );
+$rvc_v             = new Voucher();
+$rvc_v->expires_at = '2090-03-20 22:59:59';
+$rvc_limit         = VCAP\ExpiryPolicy::staff_extension_limit( $rvc_v );
+check(
+	'RV-P2-4: across the change to summer time the grace period ends on the same local time 30 calendar days later (19.04.2090 23:59:59 CEST, not 20.04. 00:59:59); the query cutoff is its inverse; the staff limit ends at 23:59:59 local of the 30th day',
+	'2090-04-19 21:59:59' === gmdate( 'Y-m-d H:i:s', (int) $rvc_end ) && '2090-03-20 22:59:59' === $rvc_cutoff && '2090-04-19 21:59:59' === gmdate( 'Y-m-d H:i:s', (int) $rvc_limit ),
+	json_encode( array( gmdate( 'Y-m-d H:i:s', (int) $rvc_end ), $rvc_cutoff, gmdate( 'Y-m-d H:i:s', (int) $rvc_limit ) ) )
+);
+// RV-P4-1: the limit counts from the date before the first change by hand (history), over all steps together.
+$GLOBALS['wpdb']->log     = array();
+$GLOBALS['wpdb']->answers = array(
+	"/event = 'edited'/" => array(
+		VCAP\Note::make( 'edited', array( (string) wp_json_encode( array( 'expires_at' => array( '', '2090-01-10' ) ) ) ) ), // Gave a date: no "from".
+		VCAP\Note::make( 'validity_extended', array( '2090-03-20', '2090-04-15' ) ),
+		VCAP\Note::make( 'edited', array( (string) wp_json_encode( array( 'expires_at' => array( '2090-04-15', '2090-04-19' ) ) ) ) ),
+	),
+);
+$rvc_v->id         = 77;
+$rvc_v->expires_at = '2090-04-19 21:59:59'; // Already extended twice by hand.
+$rvc_base          = VCAP\ExpiryPolicy::staff_extension_base( $rvc_v );
+$rvc_steps         = array(
+	VCAP\ExpiryPolicy::staff_may_set( $rvc_v, '2090-04-19 21:59:59' ), // Kept: allowed.
+	VCAP\ExpiryPolicy::staff_may_set( $rvc_v, '2090-05-01 21:59:59' ), // 42 days after the original date: refused (per step it would be 12).
+	VCAP\ExpiryPolicy::staff_may_set( $rvc_v, '2090-04-01 21:59:59' ), // Shortened: allowed.
+);
+$rvc_query         = (string) end( $GLOBALS['wpdb']->log );
+$GLOBALS['wpdb']->answers = array();
+$rvc_nohistory     = VCAP\ExpiryPolicy::staff_extension_base( $rvc_v );
+$rvc_x6            = $rvc_src( 'src/ExpiryPolicy.php' );
+check(
+	'RV-P4-1: staff extension limit – counted from the expiry before the first change by hand (oldest edit/"Extend validity" entry with a "from" date), so repeated steps cannot go further; without history the current date; users with manage_woocommerce are not limited; help text says so',
+	'2090-03-20 22:59:59' === $rvc_base && array( true, false, true ) === $rvc_steps && '2090-04-19 21:59:59' === $rvc_nohistory
+		&& str_contains( $rvc_query, 'ORDER BY id ASC' ) && str_contains( $rvc_query, 'voucher_id = 77' ) && str_contains( $rvc_query, 'validity\\_extended' )
+		&& str_contains( $rvc_x6, "if ( \$days <= 0 || current_user_can( 'manage_woocommerce' ) ) {" )
+		&& str_contains( $rvc_src( 'src/Settings.php' ), 'counted from its original expiry date (before the first change by hand) or today, whichever is later, for all changes together. Users who may manage WooCommerce (and so change this setting) are not limited.' ),
+	json_encode( array( $rvc_base, $rvc_steps, $rvc_nohistory, $rvc_query ) )
+);
+// RV-P5-4: the number of days with the right plural.
+$rvc_v->id         = 0;
+$rvc_v->expires_at = '2090-03-20 22:59:59';
+$rvc_set( array( 'vcap_expiry_staff_extension_days' => '1' ) );
+$rvc_one = array( VCAP\Admin\VoucherAdmin::extension_days_text(), VCAP\Admin\VoucherAdmin::extension_limit_message( $rvc_v ) );
+$rvc_set( array( 'vcap_expiry_staff_extension_days' => '30' ) );
+$rvc_many = VCAP\Admin\VoucherAdmin::extension_days_text();
+$rvc_set( array( 'vcap_expiry_staff_extension_days' => null ) );
+check(
+	'RV-P5-4: the extension limit says "1 day" / "30 days" (_n()) in the edit message and the bulk action',
+	'1 day' === $rvc_one[0] && str_starts_with( $rvc_one[1], 'Staff may extend a validity by at most 1 day from its original expiry date or today' ) && '30 days' === $rvc_many
+		&& str_contains( $rvc_src( 'src/Admin/VoucherAdmin.php' ), "staff may extend a validity by at most %2\$s from its original expiry date or today.'" ) && ! str_contains( $rvc_src( 'src/Admin/VoucherAdmin.php' ), 'at most %2$d days' ),
+	json_encode( array( $rvc_one, $rvc_many ) )
+);
+// RV-P2-5: delivery follows the expiry behaviour (latest delivery date, bundling).
+$rvc_bundle = new ReflectionMethod( VCAP\Delivery::class, 'bundle_candidate' );
+$rvc_bv                = new Voucher();
+$rvc_bv->order_item_id = 5;
+$rvc_bv->status        = Voucher::STATUS_ACTIVE;
+$rvc_bv->expires_at    = gmdate( 'Y-m-d H:i:s', time() - 5 * DAY_IN_SECONDS );
+$rvc_deliv             = array();
+foreach ( array( 'expires', 'grace', 'never' ) as $rvc_b ) {
+	$rvc_set( array( 'vcap_expiry_behaviour' => $rvc_b ) );
+	$rvc_deliv[ $rvc_b ] = array( VCAP\Delivery::latest_date_for( '2090-03-20 22:59:59', array() ), $rvc_bundle->invoke( null, $rvc_bv ) );
+}
+$rvc_set( array( 'vcap_expiry_behaviour' => null ) );
+check(
+	'RV-P2-5: latest delivery date and bundling follow the expiry behaviour – "expires": the printed date, bundle refused after it; "grace": the end of the grace period, still bundled; "never": no limit, still bundled; the product page and the customer\'s change of date use it',
+	array( '2090-03-20', false ) === $rvc_deliv['expires'] && array( '2090-04-19', true ) === $rvc_deliv['grace'] && array( null, true ) === $rvc_deliv['never']
+		&& str_contains( $rvc_src( 'src/Delivery.php' ), 'return $expiry ? self::latest_date_for( $expiry, $config ) : null;' ) && str_contains( $rvc_src( 'src/Downloads.php' ), 'Delivery::latest_date_for( $voucher->expires_at, $config )' ),
+	json_encode( $rvc_deliv )
+);
+// RV-P2-6: the bulk reminder skips vouchers past their date (grace period).
+$rvc_admin = $rvc_src( 'src/Admin/VoucherAdmin.php' );
+check(
+	'RV-P2-6: bulk action "Send expiry reminder" skips a voucher whose printed date has passed (grace period) and says so',
+	str_contains( $rvc_admin, "Voucher::STATUS_ACTIVE === \$v->status && ! \\VCAP\\ExpiryPolicy::date_passed( \$v->expires_at ) && 'credit' !== \$v->type" )
+		&& str_contains( $rvc_admin, 'it does not expire, its expiry date has passed, it is not active' )
+);
+$GLOBALS['wpdb']              = $rvc_wpdb;
+$GLOBALS['vcap_test_users']   = $rvc_users;
+$GLOBALS['vcap_test_filters'] = $rvc_filters;
+$GLOBALS['vcap_test_options'] = $rvc_opts;
 // RV-P2-1: the plugin's own review hold is marked while the status changes, so Settlement::order_status_changed()
 // books nothing back for it even when "On hold" is a book-back status (OD-8); a person's hold is not marked.
 $rh_seen  = array();
