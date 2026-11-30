@@ -20,13 +20,18 @@ Hier stehen alle Fragen, die nur der Inhaber beantworten kann. Die zugehörigen 
 
 Diese Liste ist eine Arbeitsliste, kein verifizierter Fortschrittsbericht. Abgehakt sind nur Punkte, die im Code umgesetzt **und** geprüft sind; der Nachweis steht in der Aufgabe. Teilweise erledigte Punkte bleiben offen und tragen einen Vermerk *(teilweise: …)*.
 
+### Stand 30.11.2026
+
+- **Seit 23.11.2026 auf `main`:** PR #23 (SET-VC-S10 und Inhaberentscheidungen OD-1 … OD-9), #32 (SET-VC-27 Kern-Teil, Vertrag 1.10.0), #22/#25/#33 (Abhängigkeiten, chillerlan/php-qrcode 6). Plugin-Version bleibt 1.3.0, `VCAP_CONTRACT_VERSION` 1.10.0.
+- **Abschluss-Prüfphase 30.11.2026** (Abschnitt „Prüfphase Einstellungen und neue Funktionen“ → „Abschluss-Prüfphase“): 1 KRITISCH, 12 WICHTIG, 15 OPTIMIERUNG – alle behoben, Nachweis „RV-…“ in `tests/run.php` (lokal 1102 bestanden). Offen bleiben nur Punkte für Rechts-/Steuerprüfung, Inhaber (E6, A7b, A9, B10/B11) und captain-pro (SET-VC-27 Add-on-Seite, SET-VC-28).
+
 ### Stand 23.11.2026
 
 - **`main` ist Version 1.3.0** (PR #19 am 23.11.2026 gemergt, `b801e2e`, Vertragsversion 1.4.0; auf `claude/youthful-bardeen-7ejd7a` folgen Vertragsversion 1.5.0 mit der Kontakt-Lesefunktion VOUCH-WF-15, die Währungsregel F-05a und der Autor „Captain Suite“): Lesefunktionen `vcap_read_*()` (1.2.0), Gutschein-Befehle `vcap_command_*()` (1.3.0), Connector-Zugriff auf `vcap()->api_v1` (1.4.0, VOUCH-E17-02), Form-Captain-Anfragen (VC-FC-01..06, aus PR #18), Workflow-Anbieter aus dem Kern genommen (D13), die sechs Ausstellungs- und Zustell-Actions erst nach COMMIT (VOUCH-WF-14). Version 1.2.0 (PR #16, 17.11.2026) hatte noch keine Konstante `VCAP_CONTRACT_VERSION`; die Vertragsversionen 1.0.0 und 1.1.0 sind den Plugins 1.1.0 und 1.2.0 nachträglich zugeordnet (CONNECTORS.md §6, VC-11).
 - **Überholte Zweige (nichts mehr zu übernehmen, können gelöscht werden):** `claude/wp-plugin-analyse-todo-hvollo-refactors` (PR #19, gemergt), `claude/sharp-mendel-xiiwf3` und `claude/sleepy-ptolemy-n32guj` (in PR #19 enthalten; PR #18 geschlossen), `claude/minver-newest` (PR #17 geschlossen; MINVER-1 ist erledigt), `codex/multi-expiry-reminders` (mehrere Erinnerungstage mit Wiederholung sind seit 1.2.0 drin, M12-84, R4 B7), `codex/fix-voucher-audit-findings`, `docs/security-check-todo`, `claude/trusting-edison-bb7r9s`, `claude/wp-plugin-analyse-todo-hvollo`, `claude/plugin-todo-liste-2a83v4`.
 - **Lizenz:** Entscheidung vom 13.11.2026 – der Kern ist frei, ohne Lizenz- und Update-Code (docs/FREE-PREMIUM.md, `tests/license-guard.php`). Das Add-on liegt in `hastla007/captain-pro`; Projekt-Connectoren sind eigene Lizenzprodukte (Entscheidung 17).
 - **Prüfstand von `main` 1.3.0 (23.11.2026):** vollständiger Lauf von „Plugin smoke tests“ auf `main` (`b801e2e`, GitHub-Actions-Lauf 45151762580) grün, alle 23 Jobs; lokal `php tests/run.php` 733 Prüfungen bestanden, Lizenzwächter, Hook-, POT-, E-Mail- und Rechtstext-Prüfung grün, PHPCS (WordPress, WooCommerce-Core) auf `src/API/V1`, `src/Contracts`, `src/Integrations/FormCaptain` ohne Befund. Die WordPress-Integrationssuiten, PHPStan und die Matrix laufen nur in der CI (`.github/workflows/plugin-smoke.yml`).
-- **Zählung:** 15 Aufgaben offen, 840 erledigt (Befehl: `grep -c '^\s*- \[ \]' TODO.md` und `grep -c '^\s*- \[x\]' TODO.md`).
+- **Zählung (30.11.2026):** 15 Aufgaben offen, 868 erledigt (Befehl: `grep -c '^\s*- \[ \]' TODO.md` und `grep -c '^\s*- \[x\]' TODO.md`).
 
 ## Einstellungen für den Verkauf (Analyse vom 23.11.2026)
 
@@ -178,6 +183,39 @@ Rechtsprüfung / wartet auf Inhaber (kein Code): P3-9 Status der DE/AT-Gültigke
 - [x] **SET-VC-P4 · Sicherheit und Datenschutz.** Rechte und Nonces jeder Einstellungs- und Importaktion, Geheimnisse (nie im Export, nie im Protokoll), Ein-/Ausgaben, Aufbewahrung, Löschung und Auskunft mit den neuen Fristen, Protokolle, Deinstallation. **Erledigt 23./24.11.2026:** P4: 5 OPTIMIERUNG behoben (PV-P4-1, -2, -4, -5); P4-3 (Eraser Änderungsprotokoll) Rechtsprüfung. Alle Befunde in „Befunde der Prüfphase“, CI grün, gemergt mit PR #28 (1d1aa19).
 - [x] **SET-VC-P5 · Bedienung, Sprache und Barrierefreiheit.** Hilfetext und Fehlermeldung an jedem Feld, Tastatur und Screenreader, verständliche Sprache, de_DE „du“ und de_DE_formal „Sie“ vollständig, Hinweiszeilen unaufdringlich und ausblendbar, mobile Ansicht. **Erledigt 23./24.11.2026:** P5: 3 WICHTIG + 7 OPTIMIERUNG behoben (PV-P5-1…10); de_AT „Kassa/Kasse“ wartet auf Inhaber. Alle Befunde in „Befunde der Prüfphase“, CI grün, gemergt mit PR #28 (1d1aa19).
 - [x] **SET-VC-P6 · Free/Pro-Grenze, Verträge und Betrieb.** Kein Lizenzcode und keine Rechteschlüssel im Kern (Wächtertest), Hinweiszeile ohne Funktionscode, Add-on meldet das Feld an und ersetzt die Zeile, Verhalten ohne Add-on / mit Add-on ohne Lizenz / mit Lizenz, Vertragsversion und Hook-Dokumentation, Leistung (Abfragen, Autoload-Optionen), Mindestplattform und CI-Matrix, Aktualisierung von der Vorversion. **Erledigt 23./24.11.2026:** P6: 2 WICHTIG + 5 OPTIMIERUNG behoben (PV-P6-1…7); P6-2 Vertrag 1.8.0 als Vorgabe, Inhaberentscheidung offen. Alle Befunde in „Befunde der Prüfphase“, CI grün, gemergt mit PR #28 (1d1aa19).
+
+### Abschluss-Prüfphase (30.11.2026, Stand `0c1c12e`)
+
+Prüfung aller Bausteine seit `2f25393` (SET-VC-05/06/09/11/12/13/20/24/27/32/34, S10, OD-1 … OD-9, VC-13, php-qrcode 6) durch sechs unabhängige Prüfer (P1 Daten, P2 Abläufe, P3 Länder/Steuer/Recht, P4 Sicherheit/Datenschutz, P5 Bedienung/Sprache, P6 Free/Pro/Verträge/Betrieb), danach behoben in drei getrennten Arbeitsbäumen (Gruppen A/B/C) und zusammengeführt. Ein KRITISCH-Befund, kein Befund abgelehnt. Nachweis je Befund: Prüfung „RV-…: …“ in `tests/run.php` (lokal 1102 bestanden, 0 fehlgeschlagen); Übersetzungen du/Sie/AT. Neue Rechtsfragen: keine (alle berührten Punkte stehen schon als Rechts-/Steuerprüfung offen).
+
+- [x] **RV-P2-1 [KRITISCH]** `src/Coupons/Settlement.php` — Mit „On hold“ als Rückbuchungsstatus (OD-8) buchte das eigene Anhalten bei Fehlbetrag alle abgebuchten Beträge zurück; „Fehlbetrag akzeptieren“ erfüllte die Bestellung danach mit 0 € Belastung. *Erledigt: `Settlement::review_hold()` (Fehlbetrag, Wechselkurs, anderswo eingelöster Gutschein, nicht gebuchte Aufladung) bucht nie zurück; ein von einer Person gesetztes „On hold“ folgt weiter der Einstellung. Test „RV-P2-1“, Ablauf in tests/acceptance-integration.php.*
+- [x] **RV-P1-1/P2-3 [WICHTIG]** `src/VoucherNumber.php` — Wechsel „Neu beginnen bei 1“ jährlich ↔ nie vergab Nummern doppelt. *Erledigt: neuer Zähler übernimmt den Stand des anderen (Seite, Import, WP-CLI, Zurücksetzen), `assign()` prüft jede Nummer auf Eindeutigkeit. Der Index bleibt ohne UNIQUE (vorhandene Doppel würden den Schema-Schritt scheitern lassen).*
+- [x] **RV-P2-2 [WICHTIG]** `src/VoucherRepository.php` — Anonymisierung nach Frist traf bei „läuft nie ab“/Kulanzfrist noch einlösbare Gutscheine. *Erledigt: Datumszweig über `ExpiryPolicy::sql_cutoff()`.*
+- [x] **RV-P4-1 [WICHTIG]** `src/ExpiryPolicy.php`, `src/Admin/VoucherAdmin.php` — Verlängerungsgrenze für Personal je Schritt umgehbar. *Erledigt: Grenze gilt ab dem Ablaufdatum vor der ersten Änderung von Hand für alle Schritte zusammen; Nutzer mit `manage_woocommerce` sind ausgenommen (sie können die Grenze ohnehin ändern) – sichere Voreinstellung, umkehrbar.*
+- [x] **RV-P1-2 [WICHTIG]** `src/SettingsTransfer.php` — Altwert 0 von `vcap_redemption_max_failures` machte den eigenen Export unlesbar. *Erledigt: Export mit der Grenze, ältere Dateien lesen 0 als 1 mit Hinweis.*
+- [x] **RV-P1-3 [WICHTIG]** `src/SettingsTransfer.php` — Typ `map`: Änderungen nur an Schlüsseln galten als unverändert. *Erledigt: Vergleich Schlüssel für Schlüssel, Anzeige „Schlüssel: Wert“.*
+- [x] **RV-P6-1 [WICHTIG]** `src/SettingsRegistry.php` — `map` ohne Standard → Export `''` → Import abgelehnt. *Erledigt: Standard `array()`, `''` = leere Map; API.md-Beispiel.*
+- [x] **RV-P6-2 [WICHTIG]** `src/CLI/Command.php` — `wp vcap data-removal` änderte eine gesperrte Einstellung. *Erledigt.*
+- [x] **RV-P1-4 [WICHTIG]** `src/LegalInfo.php` — Prozentkodierte Rechtslinks wurden beim Speichern zerstört. *Erledigt: Rohwert wird bereinigt.*
+- [x] **RV-P1-5 [WICHTIG]** `src/DatevExport.php` — Belegfeld 2 schnitt die Gutscheinnummer vorne ab. *Erledigt: letzte 12 Zeichen.*
+- [x] **RV-P3-1 [WICHTIG]** `src/AccountingExport.php` — „Automatisch“ zeigte den DATEV-Block bei AT/CH-Shops mit Konten. *Erledigt: nur Berater-/Mandantennummer zählen.*
+- [x] **RV-P3-2 [WICHTIG]** `src/Csv.php` — Automatisches Trennzeichen folgte nicht dem gewählten Dezimalzeichen. *Erledigt.*
+- [x] **RV-P3-3 [WICHTIG]** `src/Settings.php`, `src/Admin/Onboarding.php` — Texte nannten DE/AT-Gültigkeit „verified“/„by law“ entgegen OD-5. *Erledigt: „angewendet, rechtlich nicht geprüft“.*
+- [x] **RV-P6-3 [OPTIMIERUNG]** `src/Admin/Onboarding.php` — Gültigkeitsfrage und Einlöseseite der Checkliste ignorierten die Sperre. *Erledigt.*
+- [x] **RV-P6-4 [OPTIMIERUNG]** `src/CounterLocations.php`, `src/Admin/CountryTableField.php` — Gesperrte Tabellen blieben bedienbar. *Erledigt: alle Steuerelemente deaktiviert.*
+- [x] **RV-P6-5 [OPTIMIERUNG]** `API.md` — Beispiel zum Vertrag 1.9.0: `$days_before` bezeichnet das Fenster, die Restzeit steht in `$expires_at`. *Erledigt (Doku).*
+- [x] **RV-P6-6 [OPTIMIERUNG]** `src/Settings.php` — `vcap_vouchers_shop_currency_only` je Warenkorb gelesen. *Erledigt: in `REQUEST_SETTINGS`.*
+- [x] **RV-P1-6/P4-4 [OPTIMIERUNG]** `src/SettingsTransfer.php` — Präfixe für Bonus-/Empfehlungscodes bei Import/WP-CLI/Länderprofil ungeprüft. *Erledigt.*
+- [x] **RV-P2-4 [OPTIMIERUNG]** `src/ExpiryPolicy.php` — Kulanzende in UTC-Sekunden statt Kalendertagen der Shop-Zeitzone. *Erledigt.*
+- [x] **RV-P2-5 [OPTIMIERUNG]** `src/Delivery.php`, `src/Downloads.php` — Bündel und spätestes Zustelldatum nach dem aufgedruckten Datum statt dem Ablaufverhalten. *Erledigt.*
+- [x] **RV-P2-6 [OPTIMIERUNG]** `src/Admin/VoucherAdmin.php` — Sammel-Erinnerung an Gutscheine in der Kulanzfrist mit vergangenem Datum. *Erledigt: übersprungen.*
+- [x] **RV-P3-4 [OPTIMIERUNG]** `src/AccountingExport.php` — Geschäftsjahresbeginn 0229 und ungültige Werte. *Erledigt: abgelehnt mit Meldung, auch bei Import/WP-CLI.*
+- [x] **RV-P3-5 [OPTIMIERUNG]** `src/Ledger.php` — Spalte „Date“ der Verbindlichkeits-CSV ohne CSV-Datumsformat. *Erledigt.*
+- [x] **RV-P3-6 [OPTIMIERUNG]** `src/LegalInfo.php` — `{terms_url}` verlinkte unveröffentlichte AGB-Seiten. *Erledigt.*
+- [x] **RV-P4-3 [OPTIMIERUNG]** `src/Consent.php`, `src/Fields.php`, `src/Install.php` — Altes Gruppenfeld `consent` galt als eingebaute Zustimmung (Daten blieben bei Löschung). *Erledigt: Kennzeichen `builtin`, Migration `consent` → `consent_2`.*
+- [x] **RV-P4-5 [OPTIMIERUNG]** `src/SettingsLog.php` — Datenexport ohne Sicherungen und übernommenes Länderprofil. *Erledigt.*
+- [x] **RV-P5-1 [WICHTIG]** `src/Admin/AddonRows.php` — Eingabefeld einer Add-on-Zeile ohne zugänglichen Namen. *Erledigt: `input_id`/`description_id`, API.md-Beispiel.*
+- [x] **RV-P5-2 … P5-10 [OPTIMIERUNG]** Meldungen am Feld (`flag()`) für Rechtslinks, Gutscheinnummer und Präfixe; Zustimmungs-Hinweis sichtbar; `_n()` für Tage; `maxlength` und Kürzungsmeldung beim Zustimmungstext; verständliche englische Ausgangstexte; Währungs-Statuszeile ohne Filternamen; Sperrmeldung mit Feldtitel; Gutscheinnummer auf der Detailseite und im Suchtext; kein verwaistes `label` bei eingeschalteter Datenlöschung. *Erledigt.*
 
 ## P0 – Repository, Status und Produktgrenze
 

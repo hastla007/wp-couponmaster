@@ -176,8 +176,9 @@ it was found (status `active`, delivered, no ticket, remaining value: balance ab
 vouchers not redeemed); `$days_before` – the lead time it was found for (e.g. `30` or `7`); `$expires_at` – the printed
 expiry date, UTC `Y-m-d H:i:s`. Lead times: filter `vcap_voucher_expiring_days` (default `array( 30, 7 )`, 1–365,
 empty = never), independent of the reminder email (`vcap_expiry_reminder_days`). Each lead time covers the vouchers
-ending within its days and after the next smaller lead time, so a voucher found late (e.g. issued 10 days before its
-expiry) gets only the fitting one (7). Exactly once per voucher, lead time and expiry date (claim
+ending within its days and after the next smaller lead time: a voucher issued 5 days before its expiry gets only 7; one
+issued 10 days before gets 30 at once and 7 later. `$days_before` names the window, not the time left – the time left
+follows from `$expires_at` (RV-P6-5). Exactly once per voucher, lead time and expiry date (claim
 `expiring:{id}:{days}:{expires_at}`, fired after the claim is committed): a second run reports nothing new, a voucher
 extended later is reported again for its new date. Never with the expiry behaviour "never" (`vcap_expiry_behaviour`,
 SET-VC-06); with a grace period the printed date counts, not the end of the grace days.
