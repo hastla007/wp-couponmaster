@@ -423,8 +423,8 @@ Bestellnummer bzw. Code, Buchungstext = Ereignis + maskierter Code. Der Zeitraum
 liegen. **Testimport durch die Steuerberatung vor dem Einsatz.** Nachweis: „M12-69: …“.
 Seit 1.3.0 (SET-VC-20) stehen die drei Konten und der Wirtschaftsjahresbeginn im allgemeinen Block
 „Buchhaltungsexport“ (Optionsnamen unverändert); der DATEV-Block enthält nur noch Berater-/Mandantennummer und
-Sachkontenlänge und erscheint bei Länderprofil DE, Sitz in Deutschland, gespeicherten DATEV-Werten oder auf Wunsch
-(„DATEV-Einstellungen anzeigen“).
+Sachkontenlänge und erscheint bei Länderprofil DE, Sitz in Deutschland, gespeicherter Berater- oder Mandantennummer
+(die Konten allein zählen nicht, RV-P3-1) oder auf Wunsch („DATEV-Einstellungen anzeigen“).
 
 ### 6.4a Buchhaltungsexport länderneutral (SET-VC-20) – zu prüfen
 
@@ -440,8 +440,10 @@ WooCommerce → Einstellungen → Gutscheine → Integrationen → „Buchhaltun
   eigene Buchhaltung geben. Zu prüfen: ob die Kontierung (insbesondere Ertrag aus Verfall ohne Steuer, F7) für das
   jeweilige Land stimmt.
 - **Wirtschaftsjahresbeginn** (MMDD, Option `vcap_datev_fy_start` wie bisher): allgemein, DATEV liest ihn.
-  Ungültige Angaben gelten als 0101.
-- **CSV-Format** für alle CSV-Exporte: Trennzeichen, Dezimaltrennzeichen (automatisch nach Sprache wie bisher),
+  Ungültige Angaben und 0229 (gibt es nicht in jedem Jahr) werden auf der Seite, beim Import und mit WP-CLI
+  abgelehnt (RV-P3-4); ein früher gespeicherter ungültiger Wert gilt als 0101.
+- **CSV-Format** für alle CSV-Exporte: Trennzeichen (automatisch: „;“ bei Dezimalkomma, sonst „,“ – auch bei
+  gewähltem Dezimaltrennzeichen, RV-P3-2), Dezimaltrennzeichen (automatisch nach Sprache wie bisher),
   Zeichensatz (UTF-8 mit BOM wie bisher, UTF-8 ohne BOM, Windows-1252), Datumsformat (Y-m-d wie bisher,
   d.m.Y, d/m/Y, m/d/Y). Der Filter `vcap_csv_format` gewinnt weiter.
 

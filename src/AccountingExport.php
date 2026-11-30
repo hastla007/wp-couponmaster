@@ -35,12 +35,78 @@ final class AccountingExport {
 	/** Date formats offered for CSV files (PHP date format of the date part; the time is always " H:i"). */
 	public const DATE_FORMATS = array( 'Y-m-d', 'd.m.Y', 'd/m/Y', 'm/d/Y' );
 
-	/** Whether $mmdd is a valid month and day (MMDD, 29 February allowed). */
+	/**
+	 * Whether $mmdd is a valid month and day (MMDD). RV-P3-4: 29 February is no start – it does not exist in three of
+	 * four years (DATEV would get e.g. 20250229).
+	 */
 	public static function valid_fy_start( string $mmdd ): bool {
 		if ( ! preg_match( '/^(\d{2})(\d{2})$/', $mmdd, $m ) ) {
 			return false;
 		}
-		return checkdate( (int) $m[1], (int) $m[2], 2024 );
+		return checkdate( (int) $m[1], (int) $m[2], 2025 );
+	}
+
+	/**
+	 * RV-P3-4: the financial year start is checked when it is saved – on the settings page and on import or with
+	 * WP-CLI (filter "vcap_settings_validate_value" of SettingsTransfer::validate()).
+	 *
+	 * @since 1.3.0
+	 */
+	public static function register(): void {
+		add_filter( 'woocommerce_admin_settings_sanitize_option_' . self::OPTION_FY_START, array( self::class, 'sanitize_fy_start' ), 10, 2 );
+		add_filter( 'vcap_settings_validate_value', array( self::class, 'validate_fy_start' ), 10, 2 );
+	}
+
+	/**
+	 * WooCommerce filter "woocommerce_admin_settings_sanitize_option_vcap_datev_fy_start": a valid MMDD or '' (= 0101)
+	 * is stored; anything else is not saved (the stored value stays), reported and the field marked.
+	 *
+	 * @since 1.3.0
+	 * @param mixed $value  Submitted value.
+	 * @param mixed $option Settings field.
+	 * @return string|null
+	 */
+	public static function sanitize_fy_start( $value, $option = array() ) {
+		$text = is_scalar( $value ) ? trim( (string) $value ) : '';
+		if ( '' === $text || self::valid_fy_start( $text ) ) {
+			return $text;
+		}
+		$label   = is_array( $option ) && '' !== trim( (string) ( $option['title'] ?? '' ) ) ? trim( wp_strip_all_tags( (string) $option['title'] ) ) : self::OPTION_FY_START;
+		$message = sprintf(
+			/* translators: 1: field label, 2: value entered */
+			__( '%1$s "%2$s" was not saved: enter month and day as MMDD, e.g. 0101 for 1 January or 0701 for 1 July (29 February is not possible).', 'voucher-captain' ),
+			$label,
+			wp_strip_all_tags( $text )
+		);
+		if ( class_exists( '\WC_Admin_Settings' ) ) {
+			\WC_Admin_Settings::add_error( $message );
+		}
+		SettingsRegistry::flag( self::OPTION_FY_START, $message );
+		return null; // WooCommerce keeps the stored value.
+	}
+
+	/**
+	 * Filter "vcap_settings_validate_value" (import, `wp vcap settings set`): the financial year start must be a valid
+	 * MMDD or empty, like on the settings page.
+	 *
+	 * @since 1.3.0
+	 * @param mixed  $result Value in the stored format, or WP_Error.
+	 * @param string $key    Option name.
+	 * @return mixed
+	 */
+	public static function validate_fy_start( $result, $key ) {
+		if ( self::OPTION_FY_START !== $key || is_wp_error( $result ) || ! is_scalar( $result ) ) {
+			return $result;
+		}
+		$text = trim( (string) $result );
+		if ( '' === $text || self::valid_fy_start( $text ) ) {
+			return $text;
+		}
+		return new \WP_Error(
+			'vcap_setting_invalid',
+			/* translators: 1: option name, 2: what is expected */
+			sprintf( __( '%1$s: invalid value, expected %2$s.', 'voucher-captain' ), $key, __( 'month and day as MMDD, e.g. 0101 or 0701 (not 0229)', 'voucher-captain' ) )
+		);
 	}
 
 	/**
@@ -115,7 +181,7 @@ final class AccountingExport {
 
 	/**
 	 * Whether the DATEV block is shown: "yes"/"no" as chosen; "auto" (default) for shops with the country profile DE
-	 * or based in Germany and for shops that saved DATEV numbers or accounts. The filter
+	 * or based in Germany and for shops that saved a DATEV consultant or client number. The filter
 	 * "vcap_setting_vcap_show_datev" (Settings::value()) wins. A hidden block keeps its values.
 	 */
 	public static function show_datev(): bool {
@@ -123,14 +189,17 @@ final class AccountingExport {
 		return 'yes' === ( in_array( $value, array( 'yes', 'no' ), true ) ? $value : self::show_datev_auto() );
 	}
 
-	/** What "auto" means for this shop ('yes'/'no'). */
+	/**
+	 * What "auto" means for this shop ('yes'/'no'). RV-P3-1: only the DATEV-only numbers (consultant, client) count –
+	 * the three accounts belong to the general block and are also used by shops that export only the journal.
+	 */
 	public static function show_datev_auto(): string {
 		$applied = CountryProfiles::applied();
 		$country = strtoupper( (string) strtok( (string) get_option( 'woocommerce_default_country', '' ), ':' ) );
 		if ( ( null !== $applied && 'DE' === strtoupper( $applied['id'] ) ) || 'DE' === $country ) {
 			return 'yes';
 		}
-		foreach ( array( DatevExport::OPTION_CONSULTANT, DatevExport::OPTION_CLIENT, DatevExport::OPTION_LIABILITY, DatevExport::OPTION_CLEARING, DatevExport::OPTION_INCOME ) as $option ) {
+		foreach ( array( DatevExport::OPTION_CONSULTANT, DatevExport::OPTION_CLIENT ) as $option ) {
 			if ( '' !== trim( (string) get_option( $option, '' ) ) ) {
 				return 'yes';
 			}
@@ -203,7 +272,7 @@ final class AccountingExport {
 						','   => __( 'Comma (,)', 'voucher-captain' ),
 						'tab' => __( 'Tab', 'voucher-captain' ),
 					),
-					'desc_tip' => __( 'Automatic: a semicolon for languages with a decimal comma (e.g. German), else a comma – what spreadsheets there open in columns.', 'voucher-captain' ),
+					'desc_tip' => __( 'Automatic: a semicolon when amounts get a decimal comma (the decimal separator below, or by your language, e.g. German), else a comma – what spreadsheets then open in columns.', 'voucher-captain' ),
 				)
 			),
 			SettingsRegistry::field(
@@ -256,7 +325,7 @@ final class AccountingExport {
 						'yes'  => __( 'Show', 'voucher-captain' ),
 						'no'   => __( 'Hide', 'voucher-captain' ),
 					),
-					'desc_tip' => __( 'The block "Accounting export (DATEV)" is a German format for tax advisers. Automatic: shown for the country profile Germany, shops based in Germany and shops that saved DATEV values. Hidden values are kept.', 'voucher-captain' ),
+					'desc_tip' => __( 'The block "Accounting export (DATEV)" is a German format for tax advisers. Automatic: shown for the country profile Germany, shops based in Germany and shops that saved a DATEV consultant or client number. Hidden values are kept.', 'voucher-captain' ),
 				)
 			),
 			array( 'type' => 'sectionend', 'id' => 'vcap_accounting' ),

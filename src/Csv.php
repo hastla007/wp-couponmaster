@@ -13,7 +13,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * SET-VC-20: separator, decimal separator, character set and date format are settings (block "Accounting export",
  * AccountingExport); their defaults give the output described above (automatic separators, UTF-8 with BOM,
- * Y-m-d). The filter "vcap_csv_format" still gets the separators last and wins.
+ * Y-m-d). The automatic field separator follows the decimal separator in use, also a chosen one (RV-P3-2). The
+ * filter "vcap_csv_format" still gets the separators last and wins.
  */
 final class Csv {
 	/** @var array{separator:string, decimal:string}|null */
@@ -24,17 +25,18 @@ final class Csv {
 		if ( null === self::$format ) {
 			$locale  = function_exists( 'get_user_locale' ) ? (string) get_user_locale() : (string) get_locale();
 			$decimal = self::locale_decimal( $locale );
-			$format  = array(
-				// Excel in a decimal-comma locale splits columns at ";", not at ",".
-				'separator' => ',' === $decimal ? ';' : ',',
-				'decimal'   => $decimal,
-			);
 			// SET-VC-20: a separator chosen in the settings replaces the automatic one ('' = automatic).
 			$separator = (string) Settings::value( AccountingExport::OPTION_SEPARATOR );
 			$chosen    = (string) Settings::value( AccountingExport::OPTION_DECIMAL );
 			if ( in_array( $chosen, array( ',', '.' ), true ) ) {
-				$format['decimal'] = $chosen;
+				$decimal = $chosen;
 			}
+			$format = array(
+				// Excel in a decimal-comma locale splits columns at ";", not at ","; RV-P3-2: the automatic separator
+				// follows the decimal separator in use (also a chosen one), so a decimal comma never splits an amount.
+				'separator' => ',' === $decimal ? ';' : ',',
+				'decimal'   => $decimal,
+			);
 			if ( in_array( $separator, array( ';', ',', 'tab' ), true ) ) {
 				$format['separator'] = 'tab' === $separator ? "\t" : $separator;
 			}
@@ -123,6 +125,17 @@ final class Csv {
 		}
 		$ts = strtotime( $utc . ' UTC' );
 		return false === $ts ? '' : wp_date( self::date_format() . ( $time ? ' H:i' : '' ), $ts );
+	}
+
+	/**
+	 * RV-P3-5: a local calendar day (Y-m-d, e.g. the date of a report) in the date format of the files; anything that
+	 * is no such day is returned unchanged.
+	 *
+	 * @since 1.3.0
+	 */
+	public static function day( string $ymd ): string {
+		$day = \DateTimeImmutable::createFromFormat( '!Y-m-d', $ymd );
+		return false !== $day && $day->format( 'Y-m-d' ) === $ymd ? $day->format( self::date_format() ) : $ymd;
 	}
 
 	/** Neutralises spreadsheet formulas (=, +, -, @, tab, CR at the start); plain numbers stay numbers. */
