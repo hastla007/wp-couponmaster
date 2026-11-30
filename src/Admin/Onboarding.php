@@ -269,17 +269,22 @@ final class Onboarding {
 
 	/**
 	 * L13: shops from before the statutory default validity keep their number of days – also when WooCommerce merely
-	 * re-saved the untouched 365 with the settings page. Ask once which one should apply.
+	 * re-saved the untouched 365 with the settings page. Ask once which one should apply. RV-P6-3: not asked while the
+	 * default validity rule is locked on this site (SET-VC-34).
 	 */
 	public static function needs_validity_choice(): bool {
 		return '' === (string) get_option( self::VALIDITY_CHOICE, '' )
+			&& ! \VCAP\SettingsRegistry::locked( 'vcap_default_expiry_rule' )
 			&& false !== get_option( 'vcap_default_expiry_days', false )
 			&& 'days' === \VCAP\ProductConfig::default_expiry_rule();
 	}
 
-	/** L13: apply the admin's answer ('statutory' or 'days'); it is asked only once. */
+	/**
+	 * L13: apply the admin's answer ('statutory' or 'days'); it is asked only once. RV-P6-3: a rule locked on this site
+	 * (SET-VC-34) is never changed.
+	 */
 	public static function choose_validity( string $rule ): bool {
-		if ( ! in_array( $rule, array( 'statutory', 'days' ), true ) ) {
+		if ( ! in_array( $rule, array( 'statutory', 'days' ), true ) || \VCAP\SettingsRegistry::locked( 'vcap_default_expiry_rule' ) ) {
 			return false;
 		}
 		update_option( 'vcap_default_expiry_rule', $rule );
@@ -298,7 +303,7 @@ final class Onboarding {
 		$days = (int) get_option( 'vcap_default_expiry_days', 365 );
 		echo '<div class="notice notice-warning vcap-validity-choice"><p><strong>' . esc_html( \VCAP\Brand::name( 'notice' ) ) . ':</strong> ';
 		/* translators: %d: number of days */
-		echo esc_html( sprintf( _n( 'Vouchers of products without their own expiry are valid for %d day (stored default from before the statutory validity existed). In Germany vouchers are valid for 3 years to the end of the year by law; shorter periods can be invalid towards consumers. Which default should apply?', 'Vouchers of products without their own expiry are valid for %d days (stored default from before the statutory validity existed). In Germany vouchers are valid for 3 years to the end of the year by law; shorter periods can be invalid towards consumers. Which default should apply?', $days, 'voucher-captain' ), $days ) );
+		echo esc_html( sprintf( _n( 'Vouchers of products without their own expiry are valid for %d day (stored default from before the statutory validity existed). For Germany the plugin applies 3 years to the end of the year as the statutory validity (not legally checked); shorter periods can be invalid towards consumers. Which default should apply?', 'Vouchers of products without their own expiry are valid for %d days (stored default from before the statutory validity existed). For Germany the plugin applies 3 years to the end of the year as the statutory validity (not legally checked); shorter periods can be invalid towards consumers. Which default should apply?', $days, 'voucher-captain' ), $days ) );
 		echo '</p><p>' . $this->button( 'validity_statutory', __( 'Use the statutory validity', 'voucher-captain' ), 'button button-primary' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in button().
 		/* translators: %d: number of days */
 		echo ' ' . $this->button( 'validity_days', sprintf( _n( 'Keep %d day', 'Keep %d days', $days, 'voucher-captain' ), $days ), 'button' ) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in button().
@@ -400,8 +405,9 @@ final class Onboarding {
 	}
 
 	/**
-	 * Create and publish the redeem or balance page; the redeem page is also selected in the settings. Requests
-	 * running at the same time create one page: the existence check and the insert run under a lock.
+	 * Create and publish the redeem or balance page; the redeem page is also selected in the settings (RV-P6-3: not
+	 * while that setting is locked on this site, SET-VC-34). Requests running at the same time create one page: the
+	 * existence check and the insert run under a lock.
 	 */
 	public static function create_page( string $which ): int {
 		global $wpdb;
@@ -411,7 +417,7 @@ final class Onboarding {
 		}
 		try {
 			$existing = self::existing_page( $which, true );
-			if ( $existing && 'redeem_page' === $which ) {
+			if ( $existing && 'redeem_page' === $which && ! \VCAP\SettingsRegistry::locked( 'vcap_redeem_page_id' ) ) {
 				update_option( 'vcap_redeem_page_id', $existing );
 			}
 			return $existing ?: self::insert_page( $which );
@@ -436,7 +442,9 @@ final class Onboarding {
 			return 0;
 		}
 		if ( $redeem ) {
-			update_option( 'vcap_redeem_page_id', (int) $id );
+			if ( ! \VCAP\SettingsRegistry::locked( 'vcap_redeem_page_id' ) ) {
+				update_option( 'vcap_redeem_page_id', (int) $id );
+			}
 			delete_transient( 'vcap_redeem_page_guess' );
 		}
 		return (int) $id;
