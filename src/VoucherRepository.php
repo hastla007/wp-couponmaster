@@ -880,8 +880,11 @@ final class VoucherRepository {
 		if ( $days <= 0 ) {
 			return 0;
 		}
-		$cutoff      = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
-		$eligibility = "( (v.status IN ('expired','redeemed','void') AND v.updated_at < %s) OR (v.expires_at IS NOT NULL AND v.expires_at < %s) )";
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
+		// RV-P2-2: "expired $days ago" follows the expiry behaviour – a voucher still redeemable in its grace period or
+		// with "never" keeps its data (and its coupon restriction) however long ago the printed date was.
+		$expiry_cutoff = ExpiryPolicy::sql_cutoff( $cutoff );
+		$eligibility   = "( (v.status IN ('expired','redeemed','void') AND v.updated_at < %s) OR (v.expires_at IS NOT NULL AND v.expires_at < %s) )";
 		$personal    = "(v.buyer_email <> '' OR v.recipient_email <> '' OR v.buyer_name <> '' OR v.recipient_name <> '')";
 		$transaction = Install::tables_support_transactions();
 		$start       = microtime( true );
@@ -890,7 +893,7 @@ final class VoucherRepository {
 		do {
 			// Two index ranges (ended by status, past expiry), each with personal data left; merged by id.
 			$ended   = (array) $wpdb->get_col( $wpdb->prepare( "SELECT v.id FROM {$this->table()} v WHERE v.status IN ('expired','redeemed','void') AND v.updated_at < %s AND v.id > %d AND {$personal} ORDER BY v.id LIMIT %d", $cutoff, $after, self::MAINTENANCE_BATCH ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$expired = (array) $wpdb->get_col( $wpdb->prepare( "SELECT v.id FROM {$this->table()} v WHERE v.expires_at < %s AND v.id > %d AND {$personal} ORDER BY v.id LIMIT %d", $cutoff, $after, self::MAINTENANCE_BATCH ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$expired = (array) $wpdb->get_col( $wpdb->prepare( "SELECT v.id FROM {$this->table()} v WHERE v.expires_at < %s AND v.id > %d AND {$personal} ORDER BY v.id LIMIT %d", $expiry_cutoff, $after, self::MAINTENANCE_BATCH ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$ids     = array_unique( array_map( 'intval', array_merge( $ended, $expired ) ) );
 			sort( $ids );
 			$ids = array_slice( $ids, 0, self::MAINTENANCE_BATCH );
@@ -901,14 +904,14 @@ final class VoucherRepository {
 			$in    = implode( ',', $ids );
 			// AP-S3-1/AP-S3-2: the copies outside the voucher row first (a failure below leaves the row to be retried,
 			// and these steps are repeatable): coupon restriction and guest "used by" addresses, order line copies.
-			$copies = (array) $wpdb->get_results( $wpdb->prepare( "SELECT v.id, v.coupon_id, v.order_item_id FROM {$this->table()} v WHERE v.id IN ({$in}) AND {$eligibility}", $cutoff, $cutoff ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- integer ids and constant SQL (the placeholders are in $eligibility).
+			$copies = (array) $wpdb->get_results( $wpdb->prepare( "SELECT v.id, v.coupon_id, v.order_item_id FROM {$this->table()} v WHERE v.id IN ({$in}) AND {$eligibility}", $cutoff, $expiry_cutoff ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- integer ids and constant SQL (the placeholders are in $eligibility).
 			foreach ( $copies as $copy ) {
 				self::erase_coupon_addresses( (int) $copy['coupon_id'], (int) $copy['id'] );
 				Fields::erase_item_data( Fields::voucher_item( (int) $copy['order_item_id'] ), 'all' );
 			}
 			// OD-1 (owner decision 24.11.2026): the consent stays as proof – text, value and time in the fields (no name or
 			// address) and the coded history entry "Consent given".
-			$consents = (array) $wpdb->get_results( $wpdb->prepare( "SELECT v.id, v.fields FROM {$this->table()} v WHERE v.id IN ({$in}) AND v.fields LIKE %s AND {$eligibility}", '%' . $wpdb->esc_like( '"' . Consent::KEY . '"' ) . '%', $cutoff, $cutoff ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- integer ids and constant SQL (two placeholders are in $eligibility).
+			$consents = (array) $wpdb->get_results( $wpdb->prepare( "SELECT v.id, v.fields FROM {$this->table()} v WHERE v.id IN ({$in}) AND v.fields LIKE %s AND {$eligibility}", '%' . $wpdb->esc_like( '"' . Consent::KEY . '"' ) . '%', $cutoff, $expiry_cutoff ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- integer ids and constant SQL (two placeholders are in $eligibility).
 			if ( $transaction && ! Db::begin() ) {
 				throw new \RuntimeException( 'Retention: transaction could not be started: ' . esc_html( $wpdb->last_error ) );
 			}
@@ -920,7 +923,7 @@ final class VoucherRepository {
 						WHERE v.id IN ({$in}) AND {$eligibility}", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- integer ids and constant SQL.
 						$this->now(),
 						$cutoff,
-						$cutoff
+						$expiry_cutoff
 					)
 				);
 				foreach ( $consents as $row ) {
@@ -1131,6 +1134,35 @@ final class VoucherRepository {
 			Db::action( 'vcap_voucher_event', $voucher_id, $event, $amount, $balance_after, Note::render( $note ), $order_id, $source, (int) $row['user_id'], $entry );
 		}
 		return $inserted;
+	}
+
+	/**
+	 * RV-P4-1: the expiry date (UTC) a voucher had before staff first changed it by hand – the "from" date of the oldest
+	 * history entry of the voucher edit or the bulk action "Extend validity" that moved a date (the entries keep the
+	 * local date; the end of that day is returned). Null when staff never changed a date.
+	 *
+	 * @since 1.3.0
+	 */
+	public function expiry_before_staff_edits( int $voucher_id ): ?string {
+		global $wpdb;
+		$extended = $wpdb->esc_like( Note::PREFIX . '{"c":"validity_extended"' ) . '%';
+		$edited   = $wpdb->esc_like( Note::PREFIX . '{"c":"edited"' ) . '%';
+		$notes    = (array) $wpdb->get_col( $wpdb->prepare( "SELECT note FROM %i WHERE voucher_id = %d AND event = 'edited' AND ( note LIKE %s OR ( note LIKE %s AND note LIKE %s ) ) ORDER BY id ASC LIMIT 20", $this->events_table(), $voucher_id, $extended, $edited, '%' . $wpdb->esc_like( 'expires_at' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( $notes as $note ) {
+			$decoded = Note::decode( (string) $note );
+			$args    = $decoded['args'] ?? array();
+			if ( 'validity_extended' === ( $decoded['code'] ?? '' ) ) {
+				$from = (string) ( $args[0] ?? '' );
+			} else {
+				$diff = json_decode( (string) ( $args[0] ?? '' ), true );
+				$from = is_array( $diff ) && is_array( $diff['expires_at'] ?? null ) ? (string) ( $diff['expires_at'][0] ?? '' ) : '';
+			}
+			$date = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $from ) ? LocalDate::parse( $from ) : null;
+			if ( $date ) { // An entry that gave a voucher without a date its first date has no "from": the next one counts.
+				return gmdate( 'Y-m-d H:i:s', $date->setTime( 23, 59, 59 )->getTimestamp() );
+			}
+		}
+		return null;
 	}
 
 	/**

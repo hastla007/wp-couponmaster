@@ -264,14 +264,23 @@ final class SettingsLog {
 	public static function source_label( array $row ): string {
 		$labels = Source::labels();
 		$source = (string) ( $labels[ $row['source'] ?? '' ] ?? ( $row['source'] ?? '' ) );
-		$vias   = array(
+		$via    = (string) ( $row['via'] ?? '' );
+		return '' !== $via ? $source . ' (' . self::via_label( $via ) . ')' : $source;
+	}
+
+	/**
+	 * How a change was made, as text ("import", "reset to defaults", …; an unknown value as it is).
+	 *
+	 * @since 1.3.0
+	 */
+	public static function via_label( string $via ): string {
+		$vias = array(
 			self::VIA_IMPORT  => __( 'import', 'voucher-captain' ),
 			self::VIA_RESET   => __( 'reset to defaults', 'voucher-captain' ),
 			self::VIA_PROFILE => __( 'country profile', 'voucher-captain' ),
 			self::VIA_CLI     => __( 'settings command', 'voucher-captain' ),
 		);
-		$via = (string) ( $row['via'] ?? '' );
-		return '' !== $via ? $source . ' (' . ( $vias[ $via ] ?? $via ) . ')' : $source;
+		return $vias[ $via ] ?? $via;
 	}
 
 	/**
@@ -359,7 +368,9 @@ final class SettingsLog {
 	}
 
 	/**
-	 * The changes a user made (personal data export by email address).
+	 * The changes a user made (personal data export by email address). RV-P4-5: with everything the eraser (OD-2)
+	 * anonymises as well – the automatic settings backups the user took (time and reason) and the country profile
+	 * applied last when the user applied it.
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page (all entries fit on one).
@@ -398,6 +409,44 @@ final class SettingsLog {
 						array(
 							'name'  => __( 'Source', 'voucher-captain' ),
 							'value' => self::source_label( $row ),
+						),
+					),
+				);
+			}
+			foreach ( SettingsTransfer::backups() as $time => $backup ) {
+				if ( $backup['user'] !== $id ) {
+					continue;
+				}
+				$items[] = array(
+					'group_id'    => 'vcap-settings-backups',
+					'group_label' => __( 'Voucher settings backups', 'voucher-captain' ),
+					'item_id'     => 'vcap-settings-backup-' . $time,
+					'data'        => array(
+						array(
+							'name'  => __( 'Date', 'voucher-captain' ),
+							'value' => wp_date( 'Y-m-d H:i:s', $time ),
+						),
+						array(
+							'name'  => __( 'Reason', 'voucher-captain' ),
+							'value' => self::via_label( $backup['reason'] ),
+						),
+					),
+				);
+			}
+			$applied = CountryProfiles::applied();
+			if ( null !== $applied && $applied['user'] === $id ) {
+				$items[] = array(
+					'group_id'    => 'vcap-country-profile',
+					'group_label' => __( 'Voucher country profile applied', 'voucher-captain' ),
+					'item_id'     => 'vcap-country-profile-' . $applied['time'],
+					'data'        => array(
+						array(
+							'name'  => __( 'Date', 'voucher-captain' ),
+							'value' => wp_date( 'Y-m-d H:i:s', $applied['time'] ),
+						),
+						array(
+							'name'  => __( 'Country profile', 'voucher-captain' ),
+							'value' => CountryProfiles::label( $applied['id'] ),
 						),
 					),
 				);

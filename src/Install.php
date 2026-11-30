@@ -1151,10 +1151,62 @@ final class Install {
 	/**
 	 * 1.9.0 (SET-VC-13): the voucher column "voucher_number" (created by the schema step, empty for every existing
 	 * voucher – numbers are given to new vouchers only, once the feature is switched on). No data to move.
+	 *
+	 * RV-P4-3 (same upgrade, 1.3.0): a field group field with the key "consent" – possible before 1.3.0 – would
+	 * replace the built-in consent checkbox (SET-VC-12) on the product page; it is renamed like saving the group does.
 	 */
 	private static function migrate_1_9_0(): bool {
 		self::$voucher_number = array();
+		self::rename_consent_group_fields();
 		return true;
+	}
+
+	/**
+	 * RV-P4-3: renames the field "consent" of every field group (rename_consent_fields()). Orders and vouchers that
+	 * already hold such a field keep it; without the mark "builtin" it is no consent (Consent::is_builtin()).
+	 *
+	 * @since 1.3.0
+	 */
+	public static function rename_consent_group_fields(): void {
+		foreach ( get_posts( array( 'post_type' => Fields::POST_TYPE, 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids' ) ) as $post_id ) {
+			$fields = json_decode( (string) get_post_meta( (int) $post_id, '_vcap_fields', true ), true );
+			if ( ! is_array( $fields ) ) {
+				continue;
+			}
+			$renamed = self::rename_consent_fields( $fields );
+			if ( $renamed !== $fields ) {
+				update_post_meta( (int) $post_id, '_vcap_fields', wp_slash( (string) wp_json_encode( $renamed ) ) );
+			}
+		}
+	}
+
+	/**
+	 * RV-P4-3: the fields of a field group with the key "consent" renamed to "consent_2" (or the next free number),
+	 * the rule of Fields::save_group(); the label and everything else stay.
+	 *
+	 * @since 1.3.0
+	 * @param array<int|string, mixed> $fields Stored fields of a group.
+	 * @return array<int|string, mixed>
+	 */
+	public static function rename_consent_fields( array $fields ): array {
+		$taken = array();
+		foreach ( $fields as $field ) {
+			if ( is_array( $field ) && isset( $field['key'] ) ) {
+				$taken[ (string) $field['key'] ] = true;
+			}
+		}
+		foreach ( $fields as $i => $field ) {
+			if ( ! is_array( $field ) || Consent::KEY !== (string) ( $field['key'] ?? '' ) ) {
+				continue;
+			}
+			$n = 2;
+			while ( isset( $taken[ Consent::KEY . '_' . $n ] ) ) {
+				++$n;
+			}
+			$fields[ $i ]['key']              = Consent::KEY . '_' . $n;
+			$taken[ Consent::KEY . '_' . $n ] = true;
+		}
+		return $fields;
 	}
 
 	/**

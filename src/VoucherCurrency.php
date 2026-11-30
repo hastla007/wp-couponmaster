@@ -124,7 +124,7 @@ final class VoucherCurrency {
 			$switcher = sprintf( __( '%s (supported: amounts paid in another currency are converted with the exchange rate of the sale).', 'voucher-captain' ), $adapter );
 		} elseif ( '' !== $unsupported ) {
 			/* translators: %s: name of the currency switcher plugin */
-			$switcher = sprintf( __( '%s – not supported: voucher sales in another currency are held until an exchange rate is known (filter vcap_amount_to_base_currency).', 'voucher-captain' ), $unsupported );
+			$switcher = sprintf( __( '%s – not supported: voucher sales in another currency are held until an add-on or your developer provides an exchange rate.', 'voucher-captain' ), $unsupported );
 		} else {
 			$switcher = __( 'None detected – the shop sells in one currency.', 'voucher-captain' );
 		}

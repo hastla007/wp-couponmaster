@@ -708,6 +708,9 @@ final class Fields {
 				'label' => (string) ( $field['label'] ?? $key ),
 				'value' => $value,
 			);
+			if ( Consent::KEY === (string) $key && ! empty( $field['builtin'] ) ) {
+				$out[ $key ]['builtin'] = true; // RV-P4-3: the built-in consent, not an own field with the same key.
+			}
 		}
 		return $out;
 	}
@@ -1040,7 +1043,7 @@ final class Fields {
 		foreach ( array_keys( $fields ) as $key ) {
 			$key = (string) $key;
 			// OD-1 (owner decision 24.11.2026): the consent (text, value, time – no name or address) stays as proof.
-			if ( 'delivery_date' === $key || Consent::KEY === $key ) {
+			if ( 'delivery_date' === $key || ( Consent::KEY === $key && Consent::is_builtin( $fields[ $key ] ) ) ) {
 				continue;
 			}
 			$recipient = in_array( $key, self::RECIPIENT_FIELDS, true );

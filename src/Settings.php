@@ -1158,7 +1158,7 @@ final class Settings {
 					'title'             => __( 'Staff may extend the validity by up to (days)', 'voucher-captain' ),
 					'type'              => 'number',
 					'custom_attributes' => array( 'step' => 1 ),
-					'desc_tip'          => __( 'Limit for extending a voucher by hand (voucher edit and bulk action "Extend validity"), counted from its current expiry date or today, whichever is later. 0 = no limit.', 'voucher-captain' ),
+					'desc_tip'          => __( 'Limit for extending a voucher by hand (voucher edit and bulk action "Extend validity"), counted from its original expiry date (before the first change by hand) or today, whichever is later, for all changes together. Users who may manage WooCommerce (and so change this setting) are not limited. 0 = no limit.', 'voucher-captain' ),
 				)
 			),
 			array( 'type' => 'sectionend', 'id' => 'vcap_expiry_behaviour_block' ),

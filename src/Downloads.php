@@ -205,9 +205,9 @@ final class Downloads {
 		$order   = $voucher->order();
 		$min     = Delivery::earliest_customer_date( $config, $order instanceof \WC_Order ? $order : null );
 		$max     = wp_date( 'Y-m-d', time() + YEAR_IN_SECONDS );
-		if ( $voucher->expires_at ) {
-			$latest = Delivery::latest_date_before( $voucher->expires_at, $config );
-			$max    = $latest < $max ? $latest : $max;
+		$latest = $voucher->expires_at ? Delivery::latest_date_for( $voucher->expires_at, $config ) : null; // RV-P2-5: expiry behaviour.
+		if ( null !== $latest ) {
+			$max = $latest < $max ? $latest : $max;
 		}
 		return array(
 			'email'    => 'buyer' !== ( $config['send_to'] ?? '' ) || in_array( (string) ( $config['email_restrict'] ?? 'none' ), array( 'recipient', 'both' ), true ) || Delivery::to_recipient( $voucher ),

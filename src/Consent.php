@@ -20,6 +20,11 @@ defined( 'ABSPATH' ) || exit;
  * text as shown and the time of the order ("given_at", UTC) in "_vcap_fields"; the voucher takes it over with its
  * fields, gets a history entry "Consent given" and the personal data export of WordPress lists it.
  *
+ * RV-P4-3: the stored field carries the mark "builtin" (set from definition() when the cart line is read); only a
+ * marked field counts as the consent (of(), retained()). A field of a field group with the key "consent" (possible
+ * before 1.3.0) is an ordinary field: it is not kept on erasure, and the upgrade renames it in its group
+ * (Install::rename_consent_fields()).
+ *
  * OD-1 (owner decision 24.11.2026): the erasure of personal data (WordPress eraser, retention of the daily maintenance)
  * keeps the consent – text, value and time on the voucher and the order line, and the history entry "Consent given" –
  * as proof, without name or address (retained()). Legal basis (legitimate interest) not legally checked yet.
@@ -53,7 +58,7 @@ final class Consent {
 	public static function register(): void {
 		add_filter( 'vcap_event_labels', array( self::class, 'event_labels' ) );
 		add_filter( 'vcap_note_text', array( self::class, 'note_text' ), 10, 3 );
-		add_filter( 'woocommerce_admin_settings_sanitize_option_' . self::TEXT_OPTION, array( self::class, 'sanitize_text' ) );
+		add_filter( 'woocommerce_admin_settings_sanitize_option_' . self::TEXT_OPTION, array( self::class, 'sanitize_text' ), 10, 3 );
 	}
 
 	/**
@@ -112,12 +117,28 @@ final class Consent {
 	}
 
 	/**
-	 * Saving the setting: plain text (no HTML), at most MAX_TEXT characters.
+	 * Saving the setting: plain text (no HTML), at most MAX_TEXT characters. RV-P5-5: when that changed what was
+	 * entered, the page says so (message at the top, field marked).
 	 *
-	 * @param mixed $value Value.
+	 * @param mixed $value     Value (cleaned by WooCommerce).
+	 * @param mixed $option    Settings field.
+	 * @param mixed $raw_value Submitted value.
 	 */
-	public static function sanitize_text( $value ): string {
-		return mb_substr( trim( sanitize_textarea_field( is_scalar( $value ) ? (string) $value : '' ) ), 0, self::MAX_TEXT );
+	public static function sanitize_text( $value, $option = array(), $raw_value = null ): string {
+		$clean = mb_substr( trim( sanitize_textarea_field( is_scalar( $value ) ? (string) $value : '' ) ), 0, self::MAX_TEXT );
+		$input = is_scalar( $raw_value ) ? (string) $raw_value : ( is_scalar( $value ) ? (string) $value : '' );
+		if ( trim( str_replace( array( "\r\n", "\r" ), "\n", $input ) ) !== $clean ) {
+			$message = sprintf(
+				/* translators: %d: number of characters */
+				__( 'Text of the checkbox: only plain text of up to %d characters is stored – HTML and anything beyond were removed. Please check the saved text.', 'voucher-captain' ),
+				self::MAX_TEXT
+			);
+			if ( class_exists( '\WC_Admin_Settings' ) ) {
+				\WC_Admin_Settings::add_error( $message );
+			}
+			SettingsRegistry::flag( self::TEXT_OPTION, $message );
+		}
+		return $clean;
 	}
 
 	/**
@@ -134,7 +155,19 @@ final class Consent {
 			'maxlength'   => 0,
 			'placeholder' => '',
 			'tooltip'     => '',
+			'builtin'     => true, // RV-P4-3: carried into the cart line (Fields::collect_posted()).
 		);
+	}
+
+	/**
+	 * RV-P4-3: whether a stored field is the built-in consent – marked "builtin" and checked – and not a field of a
+	 * field group that used the key "consent" before 1.3.0.
+	 *
+	 * @since 1.3.0
+	 * @param mixed $field Stored field.
+	 */
+	public static function is_builtin( $field ): bool {
+		return is_array( $field ) && ! empty( $field['builtin'] ) && '' !== (string) ( $field['value'] ?? '' );
 	}
 
 	/** Error message of a missing consent. */
@@ -150,8 +183,9 @@ final class Consent {
 	 * @return array<string, mixed>
 	 */
 	public static function stamp( array $fields, ?int $time = null ): array {
-		if ( isset( $fields[ self::KEY ] ) && is_array( $fields[ self::KEY ] ) && '' !== (string) ( $fields[ self::KEY ]['value'] ?? '' ) ) {
+		if ( self::is_builtin( $fields[ self::KEY ] ?? null ) ) {
 			$fields[ self::KEY ]['given_at'] = gmdate( 'Y-m-d H:i:s', $time ?? time() );
+			$fields[ self::KEY ]['builtin']  = true;
 		}
 		return $fields;
 	}
@@ -163,8 +197,8 @@ final class Consent {
 	 * @return array{text: string, given_at: string}|null
 	 */
 	public static function of( $fields ): ?array {
-		$field = is_array( $fields ) && is_array( $fields[ self::KEY ] ?? null ) ? $fields[ self::KEY ] : null;
-		if ( null === $field || '' === (string) ( $field['value'] ?? '' ) ) {
+		$field = is_array( $fields ) ? ( $fields[ self::KEY ] ?? null ) : null;
+		if ( ! self::is_builtin( $field ) ) {
 			return null;
 		}
 		return array(
@@ -179,18 +213,19 @@ final class Consent {
 	 * name, no address). Empty when the fields hold no consent. Legal basis (legitimate interest) not legally checked.
 	 *
 	 * @param mixed $fields "_vcap_fields" / Voucher::$fields.
-	 * @return array<string, array{label: string, value: string, given_at: string}>
+	 * @return array<string, array{label: string, value: string, given_at: string, builtin: true}>
 	 */
 	public static function retained( $fields ): array {
-		$field = is_array( $fields ) && is_array( $fields[ self::KEY ] ?? null ) ? $fields[ self::KEY ] : null;
-		if ( null === $field || '' === (string) ( $field['value'] ?? '' ) ) {
-			return array();
+		$field = is_array( $fields ) ? ( $fields[ self::KEY ] ?? null ) : null;
+		if ( ! self::is_builtin( $field ) ) {
+			return array(); // RV-P4-3: an own field named "consent" is personal data like any other field.
 		}
 		return array(
 			self::KEY => array(
 				'label'    => self::clean( (string) ( $field['label'] ?? '' ) ),
 				'value'    => mb_substr( sanitize_text_field( (string) $field['value'] ), 0, 20 ),
 				'given_at' => (string) preg_replace( '/[^0-9: -]/', '', (string) ( $field['given_at'] ?? '' ) ),
+				'builtin'  => true,
 			),
 		);
 	}
@@ -291,12 +326,13 @@ final class Consent {
 			SettingsRegistry::field(
 				self::TEXT_OPTION,
 				array(
-					'title'       => __( 'Text of the checkbox', 'voucher-captain' ),
-					'type'        => 'textarea',
-					'css'         => 'width:100%;max-width:560px;height:4em',
-					'placeholder' => self::default_text(),
+					'title'             => __( 'Text of the checkbox', 'voucher-captain' ),
+					'type'              => 'textarea',
+					'css'               => 'width:100%;max-width:560px;height:4em',
+					'placeholder'       => self::default_text(),
+					'custom_attributes' => array( 'maxlength' => self::MAX_TEXT ), // RV-P5-5: the browser stops at the limit.
 					/* translators: %d: number of characters */
-					'desc'        => sprintf( __( 'Plain text, up to %d characters; empty = the text shown as placeholder. A changed text applies to new orders only.', 'voucher-captain' ), self::MAX_TEXT ),
+					'desc'              => sprintf( __( 'Plain text, up to %d characters; empty = the text shown as placeholder. A changed text applies to new orders only.', 'voucher-captain' ), self::MAX_TEXT ),
 				)
 			),
 			array(
