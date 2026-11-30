@@ -811,7 +811,9 @@ counter columns, payment methods, retention days) and the Form Captain hooks bel
 
 **Settings of an add-on (contract 1.10.0, SET-VC-27).** `vcap_settings_fields` is the WooCommerce settings API: WooCommerce
 saves every field `id` as an option of its own (no prefix, never read by the add-on, never removed on uninstall). An
-add-on shows its settings as rows instead and saves them into its own option:
+add-on shows its settings as rows instead and saves them into its own option. `render( $row )` gets the row with two
+extra keys: `input_id` – the id of the main input, labelled by the row title – and `description_id` – the id of the
+row text for `aria-describedby` (`''` without text and link):
 
 ```php
 if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSION, '1.10.0', '>=' ) ) {
@@ -822,9 +824,10 @@ if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSIO
                 'title'    => __( 'SMS log', 'my-addon' ),
                 'text'     => __( 'Days to keep the send log.', 'my-addon' ),
                 'replaces' => 'sms_delivery', // Removes the hint line of config/pro-hints.php.
-                'render'   => function () {
+                'render'   => function ( array $row ) {
                     $value = (int) ( get_option( 'my_addon_settings', array() )['sms_log_days'] ?? 180 );
-                    echo '<input type="number" min="1" name="my_addon_settings[sms_log_days]" value="' . esc_attr( $value ) . '">';
+                    // id = $row['input_id'] (the row title is its label), aria-describedby = $row['description_id'].
+                    echo '<input type="number" min="1" id="' . esc_attr( $row['input_id'] ) . '" aria-describedby="' . esc_attr( $row['description_id'] ) . '" name="my_addon_settings[sms_log_days]" value="' . esc_attr( $value ) . '">';
                 },
             );
         }
@@ -849,7 +852,7 @@ if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSIO
 | `vcap_admin_menu_icon` | filter | `string $icon` (default `dashicons-tickets-alt`) | 1.2.0 | White label: icon of the main admin menu, as accepted by `add_menu_page()` (dashicon, image URL or data URI). |
 | `vcap_settings_sections` | filter | `array $sections` (id ⇒ label) | 1.2.0 | Own section of WooCommerce → Settings → Vouchers; core sections cannot be renamed or removed. |
 | `vcap_settings_fields` | filter | `array $fields`, `string $section` | 1.0.0 | Fields of a section (WooCommerce settings API, saved by WooCommerce). WooCommerce saves every field `id` as an option of its own – meant for the core's own fields, **not for add-ons** (use the two hooks below). An add-on section starts empty. |
-| `vcap_settings_addon_rows` | filter | `array $rows`, `string $section` | 1.3.0 | Settings rows of add-ons (same form as the other Captain cores). Row: `id`, `section` (default: the current one), `title`, `text`, `link` (https only), `render` (callable, gets the row and prints the add-on's own inputs with its own `name` attributes, e.g. `captain_addon_settings[voucher][key]`), `replaces` (hint ids, string or array). The core prints the rows in a block "Add-on settings" and stores nothing for them (`is_option` false); a row without `render`, with a plain-http link or of another section is dropped; a throwing `render` is logged and shows a notice. |
+| `vcap_settings_addon_rows` | filter | `array $rows`, `string $section` | 1.3.0 | Settings rows of add-ons (same form as the other Captain cores). Row: `id`, `section` (default: the current one), `title`, `text`, `link` (https only), `render` (callable, gets the row plus `input_id` and `description_id` and prints the add-on's own inputs with its own `name` attributes, e.g. `captain_addon_settings[voucher][key]`; the main input uses `id` = `input_id`, which the row title labels, and `aria-describedby` = `description_id`), `replaces` (hint ids, string or array). The core prints the rows in a block "Add-on settings" and stores nothing for them (`is_option` false); a row without `render`, with a plain-http link or of another section is dropped; a throwing `render` is logged and shows a notice. |
 | `vcap_settings_saved` | action | `string $section` | 1.3.0 | A section of the tab was saved, after WooCommerce stored the core fields – the settings nonce and `manage_woocommerce` are checked. Add-ons read their inputs from `$_POST` here and save them into their own option (register the option with `vcap_settings_registry`, type `map`, for export, change log and WP-CLI). |
 | `vcap_settings_hints` | filter | `array $hints` (each `id`, `section`, `title`, `text`, `link`) | 1.3.0 | Hint lines on add-on functions at the end of a core section (decision S1, docs/FREE-PREMIUM.md rule 3): text only, no form control; list in `config/pro-hints.php` (`white_label`, `sms_delivery`, `wallet_passes`, `bulk_orders`). A row of `vcap_settings_addon_rows` (or a core field) with `'replaces' => '<id>'` (string or array) removes its line. |
 | `vcap_settings_registry` | filter | `array $settings` (option ⇒ `type`, `default`, `min`, `max`, `empty`, `choices`, `section`, `legal`, `export`, `secret`, `fresh`) | 1.3.0 | Settings register (`config/settings.php`, class `VCAP\SettingsRegistry`, SET-VC-01): one entry per option with default, type, bounds, section, legal weight, export and secret flag. Add-ons register their own options here (export without secrets, change log, WP-CLI); core entries cannot be removed. `SettingsRegistry::field( $option, $field )` completes a settings field with id, default and min/max; every number setting is also checked on the server when the tab is saved (out of range → nearest bound, no number → stored value kept). `Settings::defaults()` replaces the constant `Settings::DEFAULTS`, which stays as a deprecated copy of the 1.2.0 defaults (65 options, not maintained). |

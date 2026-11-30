@@ -3733,7 +3733,7 @@ check( 'SET-VC-S10: WP-CLI "wp vcap data-removal on" needs --confirm with the wo
 $s27_rows = static fn( $rows, $section ) => 'delivery' === $section ? array_merge(
 	$rows,
 	array(
-		array( 'id' => 'sms_log_days', 'title' => 'SMS log', 'text' => 'Days to keep', 'link' => 'https://example.test/sms', 'replaces' => 'sms_delivery', 'render' => static function ( $row ) { echo '<input name="captain_addon_settings[voucher][sms_log_days]" value="30">'; } ),
+		array( 'id' => 'sms_log_days', 'title' => 'SMS log', 'text' => 'Days to keep', 'link' => 'https://example.test/sms', 'replaces' => 'sms_delivery', 'render' => static function ( $row ) { echo '<input id="' . esc_attr( $row['input_id'] ) . '" aria-describedby="' . esc_attr( $row['description_id'] ) . '" name="captain_addon_settings[voucher][sms_log_days]" value="30">'; } ),
 		array( 'id' => 'no_render', 'title' => 'X' ),
 		array( 'id' => 'bad_link', 'title' => 'Y', 'link' => 'http://plain.test', 'render' => '__return_true' ),
 		array( 'id' => 'other', 'section' => 'codes', 'title' => 'Z', 'render' => '__return_true' ),
@@ -3750,6 +3750,7 @@ VCAP\Admin\AddonRows::render( $s27_lines[0] );
 VCAP\Admin\AddonRows::render( $s27_lines[1] );
 $s27_html = (string) ob_get_clean();
 check( 'SET-VC-27: the row prints title, the add-on\'s own input (own name), text and link; a failing render shows a notice instead of breaking the page', str_contains( $s27_html, 'SMS log' ) && str_contains( $s27_html, 'name="captain_addon_settings[voucher][sms_log_days]"' ) && str_contains( $s27_html, 'Days to keep' ) && str_contains( $s27_html, 'https://example.test/sms' ) && str_contains( $s27_html, 'could not be shown' ) );
+check( 'RV-P5-1: the row title labels the add-on\'s main input (input_id) and the text has the id given as description_id', str_contains( $s27_html, '<label for="vcap_addon_sms_log_days">SMS log</label>' ) && str_contains( $s27_html, 'id="vcap_addon_sms_log_days" aria-describedby="vcap_addon_sms_log_days-description"' ) && str_contains( $s27_html, '<p class="description" id="vcap_addon_sms_log_days-description">' ), $s27_html );
 remove_filter( 'vcap_settings_addon_rows', $s27_rows, 10 );
 check( 'SET-VC-27: without rows the section is unchanged', array( array( 'id' => 'vcap_x' ) ) === VCAP\Admin\AddonRows::append( array( array( 'id' => 'vcap_x' ) ), 'delivery' ) );
 $s27_src = (string) file_get_contents( VCAP_PATH . 'src/Settings.php' );
