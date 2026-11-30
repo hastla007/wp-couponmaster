@@ -6583,8 +6583,9 @@ check(
 	wp_json_encode( array( $od8_choices, $od8_set, $od8_paid, $od8_def ) )
 );
 // RV group C
-// RV group C: expiry behaviour in retention, delivery and reminders; staff extension limit.
-echo "RV group C: expiry behaviour, staff extension\n";
+// RV group C: expiry behaviour in retention, delivery and reminders; staff extension limit; consent mark; data export;
+// usability of the consent and currency texts.
+echo "RV group C: expiry behaviour, staff extension, consent, export, texts\n";
 $rvc_opts    = $GLOBALS['vcap_test_options'] ?? array();
 $rvc_filters = $GLOBALS['vcap_test_filters'] ?? array();
 $rvc_users   = $GLOBALS['vcap_test_users'] ?? array();
@@ -6701,6 +6702,67 @@ check(
 	str_contains( $rvc_admin, "Voucher::STATUS_ACTIVE === \$v->status && ! \\VCAP\\ExpiryPolicy::date_passed( \$v->expires_at ) && 'credit' !== \$v->type" )
 		&& str_contains( $rvc_admin, 'it does not expire, its expiry date has passed, it is not active' )
 );
+// RV-P4-3: only the marked built-in consent counts; an own field "consent" is renamed by the upgrade.
+$rvc_own     = array( 'consent' => array( 'label' => 'Consent', 'value' => 'Max Mustermann, Berlin' ) );
+$rvc_builtin = array( 'consent' => array( 'label' => 'Terms read', 'value' => 'Yes', 'builtin' => true ) );
+$rvc_stamped = VCAP\Consent::stamp( $rvc_own, 1795000000 );
+$rvc_renamed = VCAP\Install::rename_consent_fields(
+	array(
+		array( 'key' => 'company', 'label' => 'Company' ),
+		array( 'key' => 'consent', 'label' => 'Consent' ),
+		array( 'key' => 'consent_2', 'label' => 'Other' ),
+	)
+);
+check(
+	'RV-P4-3: an own field "consent" (field group before 1.3.0) is no consent – not stamped, of() null, nothing kept on erasure, exported as a plain field; the built-in field carries "builtin" from its definition; the upgrade renames the group field (consent_3 when consent_2 is taken)',
+	! isset( $rvc_stamped['consent']['given_at'] ) && null === VCAP\Consent::of( $rvc_own ) && array() === VCAP\Consent::retained( $rvc_own ) && array() === VCAP\Privacy::erased_fields( $rvc_own, 'recipient' )
+		&& isset( VCAP\Consent::stamp( $rvc_builtin, 1795000000 )['consent']['given_at'] ) && null !== VCAP\Consent::of( $rvc_builtin ) && true === VCAP\Consent::retained( $rvc_builtin )['consent']['builtin']
+		&& true === VCAP\Consent::definition()['builtin'] && array( 'company', 'consent_3', 'consent_2' ) === array_column( $rvc_renamed, 'key' ) && 'Consent' === $rvc_renamed[1]['label']
+		&& str_contains( $rvc_src( 'src/Install.php' ), "self::\$voucher_number = array();\n\t\tself::rename_consent_group_fields();" )
+		&& str_contains( $rvc_src( 'src/Fields.php' ), "if ( Consent::KEY === (string) \$key && ! empty( \$field['builtin'] ) ) {" ),
+	json_encode( array( $rvc_stamped, $rvc_renamed ) )
+);
+// RV-P4-5: the personal data export lists the backups and the country profile the eraser anonymises.
+$rvc_set(
+	array(
+		VCAP\SettingsLog::OPTION              => array(),
+		VCAP\SettingsTransfer::BACKUP_OPTION  => array(
+			1790000000 => array( 'reason' => VCAP\SettingsLog::VIA_IMPORT, 'user' => 7, 'json' => '{}' ),
+			1780000000 => array( 'reason' => VCAP\SettingsLog::VIA_RESET, 'user' => 8, 'json' => '{}' ),
+		),
+		VCAP\CountryProfiles::APPLIED_OPTION => array( 'id' => 'AT', 'time' => 1790000100, 'user' => 7 ),
+	)
+);
+$GLOBALS['vcap_test_users']['admin7@example.test'] = (object) array( 'ID' => 7, 'locale' => '' );
+$rvc_px = VCAP\SettingsLog::export_personal_data( 'admin7@example.test' );
+check(
+	'RV-P4-5: the settings export of a user adds their settings backups (date, reason) and the country profile they applied last – what the eraser (OD-2) anonymises',
+	2 === count( $rvc_px['data'] ) && 'vcap-settings-backups' === $rvc_px['data'][0]['group_id'] && 'import' === $rvc_px['data'][0]['data'][1]['value'] && wp_date( 'Y-m-d H:i:s', 1790000000 ) === $rvc_px['data'][0]['data'][0]['value']
+		&& 'vcap-country-profile' === $rvc_px['data'][1]['group_id'] && 'Austria' === $rvc_px['data'][1]['data'][1]['value'],
+	json_encode( $rvc_px )
+);
+// RV-P5-3, RV-P5-5, RV-P5-7: visible legal note, length limit of the consent text, no filter name in the status line.
+WC_Admin_Settings::$errors = array();
+VCAP\SettingsRegistry::reset_flags();
+$rvc_plain = VCAP\Consent::sanitize_text( 'I agree.', array(), "I agree.\r\n" );
+$rvc_quiet = array() === WC_Admin_Settings::$errors;
+$rvc_long  = VCAP\Consent::sanitize_text( '<b>' . str_repeat( 'a', 600 ) . '</b>', array(), '<b>' . str_repeat( 'a', 600 ) . '</b>' );
+$rvc_flag  = VCAP\SettingsRegistry::flagged();
+$rvc_field = array_column( VCAP\Consent::settings_fields(), null, 'id' )[ VCAP\Consent::TEXT_OPTION ];
+WC_Admin_Settings::$errors = array();
+VCAP\SettingsRegistry::reset_flags();
+check(
+	'RV-P5-5: the consent text field has maxlength 500; a text cut or stripped of HTML on saving is reported (message at the top, field marked), a plain text is not',
+	'I agree.' === $rvc_plain && $rvc_quiet && 500 === mb_strlen( $rvc_long ) && isset( $rvc_flag[ VCAP\Consent::TEXT_OPTION ] ) && str_contains( $rvc_flag[ VCAP\Consent::TEXT_OPTION ], 'up to 500 characters' )
+		&& 500 === ( $rvc_field['custom_attributes']['maxlength'] ?? null ) && str_contains( $rvc_src( 'src/Consent.php' ), "array( self::class, 'sanitize_text' ), 10, 3 );" ),
+	json_encode( $rvc_flag )
+);
+check( 'RV-P5-3: the product field "Consent checkbox" shows its legal note below the field (desc_tip false)', str_contains( $rvc_src( 'src/ProductSettings.php' ), "'options'     => Consent::product_choices(),\n\t\t\t\t'desc_tip'    => false," ) );
+check(
+	'RV-P5-7: the multi-currency status line names no filter; the filter vcap_amount_to_base_currency is documented in API.md',
+	! str_contains( $rvc_src( 'src/VoucherCurrency.php' ), '(filter vcap_amount_to_base_currency)' ) && str_contains( $rvc_src( 'src/VoucherCurrency.php' ), 'until an add-on or your developer provides an exchange rate.' )
+		&& str_contains( $rvc_src( 'API.md' ), 'through the filter `vcap_amount_to_base_currency`' )
+);
 $GLOBALS['wpdb']              = $rvc_wpdb;
 $GLOBALS['vcap_test_users']   = $rvc_users;
 $GLOBALS['vcap_test_filters'] = $rvc_filters;
@@ -6774,7 +6836,7 @@ check(
 );
 $cn_cart    = array(
 	'recipient_name' => array( 'label' => 'Recipient name', 'value' => 'Anna' ),
-	'consent'        => array( 'label' => 'Terms read', 'value' => 'Yes' ),
+	'consent'        => array( 'label' => 'Terms read', 'value' => 'Yes', 'builtin' => true ),
 );
 $cn_stamped = VCAP\Consent::stamp( $cn_cart, 1795000000 );
 $cn_none    = VCAP\Consent::stamp( array( 'recipient_name' => $cn_cart['recipient_name'] ), 1795000000 );
@@ -6801,7 +6863,7 @@ $cn_privacy         = (string) file_get_contents( VCAP_PATH . 'src/Privacy.php' 
 check(
 	'SET-VC-12: the WordPress personal data export of a voucher lists the consent with its text and time (and not twice as a plain field)',
 	array( array( 'name' => 'Consent', 'value' => 'Terms read' ), array( 'name' => 'Consent given at (UTC)', 'value' => gmdate( 'Y-m-d H:i:s', 1795000000 ) ) ) === $cn_rows && array() === VCAP\Consent::export_rows( array() )
-		&& str_contains( $cn_privacy, 'Consent::export_rows( $voucher->fields )' ) && str_contains( $cn_privacy, 'if ( Consent::KEY === (string) $key ) {' ),
+		&& str_contains( $cn_privacy, 'Consent::export_rows( $voucher->fields )' ) && str_contains( $cn_privacy, 'if ( Consent::KEY === (string) $key && Consent::is_builtin( $field ) ) {' ),
 	json_encode( $cn_rows )
 );
 $cn_labels = VCAP\Consent::event_labels( array() );
@@ -6824,15 +6886,15 @@ $od1_fields = array(
 	'recipient_name' => array( 'label' => 'Recipient name', 'value' => 'Anna' ),
 	'company'        => array( 'label' => 'Company', 'value' => 'Buyer GmbH' ),
 	'delivery_date'  => array( 'label' => 'Delivery date', 'value' => '2026-12-24' ),
-	'consent'        => array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00', 'buyer' => 'Max Buyer, Main St 1' ),
+	'consent'        => array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00', 'buyer' => 'Max Buyer, Main St 1', 'builtin' => true ),
 );
 $od1_buyer = VCAP\Privacy::erased_fields( $od1_fields, 'buyer' );
 $od1_rcpt  = VCAP\Privacy::erased_fields( $od1_fields, 'recipient' );
-$od1_keep  = array( 'consent' => array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00' ) );
+$od1_keep  = array( 'consent' => array( 'label' => 'Terms read', 'value' => 'Yes', 'given_at' => '2026-11-24 10:00:00', 'builtin' => true ) );
 check(
 	'OD-1: the WordPress eraser keeps the consent – text, value and time, nothing else (no name, no address) – on a buyer erasure (the merchant\'s own fields go, the recipient\'s stay) and on a recipient erasure (all other fields go); without a consent nothing is kept',
 	array( 'recipient_name', 'delivery_date', 'consent' ) === array_keys( $od1_buyer ) && $od1_keep['consent'] === $od1_buyer['consent'] && $od1_keep === $od1_rcpt
-		&& array() === VCAP\Privacy::erased_fields( array( 'company' => $od1_fields['company'] ), 'recipient' ) && array() === VCAP\Consent::retained( 'x' ) && array() === VCAP\Consent::retained( array( 'consent' => array( 'label' => 'Terms read', 'value' => '' ) ) )
+		&& array() === VCAP\Privacy::erased_fields( array( 'company' => $od1_fields['company'] ), 'recipient' ) && array() === VCAP\Consent::retained( 'x' ) && array() === VCAP\Consent::retained( array( 'consent' => array( 'label' => 'Terms read', 'value' => '', 'builtin' => true ) ) )
 		&& array( 'text' => 'Terms read', 'given_at' => '2026-11-24 10:00:00' ) === VCAP\Consent::of( $od1_rcpt ) && ! str_contains( (string) json_encode( array( $od1_buyer, $od1_rcpt ) ), 'Max Buyer' ),
 	json_encode( array( $od1_buyer, $od1_rcpt ) )
 );
@@ -6841,7 +6903,7 @@ $od1_repo    = (string) file_get_contents( VCAP_PATH . 'src/VoucherRepository.ph
 check(
 	'OD-1: the eraser uses erased_fields() for buyer and recipient, the order line keeps its consent, retention keeps the fields\' consent and the coded history entry "Consent given" (coded notes survive the eraser anyway); the privacy policy text names it',
 	str_contains( $od1_privacy, "self::erased_fields( \$voucher->fields, 'recipient' )" ) && str_contains( $od1_privacy, "self::erased_fields( \$voucher->fields, 'buyer' )" )
-		&& str_contains( (string) file_get_contents( VCAP_PATH . 'src/Fields.php' ), "if ( 'delivery_date' === \$key || Consent::KEY === \$key ) {" )
+		&& str_contains( (string) file_get_contents( VCAP_PATH . 'src/Fields.php' ), "if ( 'delivery_date' === \$key || ( Consent::KEY === \$key && Consent::is_builtin( \$fields[ \$key ] ) ) ) {" )
 		&& str_contains( $od1_repo, "AND note NOT LIKE %s\", \$wpdb->esc_like( Note::PREFIX . '{\"c\":\"' . Consent::NOTE . '\"' ) . '%'" ) && str_contains( $od1_repo, '$kept    = Consent::retained( $decoded );' )
 		&& str_starts_with( VCAP\Note::make( VCAP\Consent::NOTE, array( 'Terms read', '2026-11-24 10:00:00' ) ), VCAP\Note::PREFIX . '{"c":"' . VCAP\Consent::NOTE . '"' )
 		&& (bool) array_filter( VCAP\Privacy::policy_paragraphs(), static fn( $p ) => str_starts_with( $p, 'Consent checkbox:' ) && str_contains( $p, 'without your name or address' ) )

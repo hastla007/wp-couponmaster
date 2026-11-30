@@ -565,7 +565,7 @@ final class ProductSettings {
 				'label'       => __( 'Consent checkbox', 'voucher-captain' ),
 				'value'       => (string) $this->v( $p, 'consent' ),
 				'options'     => Consent::product_choices(),
-				'desc_tip'    => true,
+				'desc_tip'    => false, // RV-P5-3: the legal note is shown, not hidden in a tooltip.
 				'description' => sprintf(
 					/* translators: %s: current text of the consent checkbox */
 					__( 'A required checkbox on the product page; text and time are kept with the order and the voucher. Text (WooCommerce → Settings → Vouchers → General): "%s". Not legally checked.', 'voucher-captain' ),

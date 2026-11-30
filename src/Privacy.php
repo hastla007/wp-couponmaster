@@ -54,8 +54,8 @@ final class Privacy {
 				array( 'name' => __( 'Message', 'voucher-captain' ), 'value' => $voucher->message ),
 			);
 			foreach ( $voucher->fields as $key => $field ) {
-				if ( Consent::KEY === (string) $key ) {
-					continue; // SET-VC-12: below, with its text and time.
+				if ( Consent::KEY === (string) $key && Consent::is_builtin( $field ) ) {
+					continue; // SET-VC-12: below, with its text and time (RV-P4-3: an own field "consent" is listed here).
 				}
 				$data[] = array( 'name' => $field['label'] ?? '', 'value' => $field['value'] ?? '' );
 			}
