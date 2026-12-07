@@ -3601,7 +3601,10 @@ foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( VCAP_PA
 }
 preg_match_all( "/->log\(\s*[^,]+,\s*'([a-z_]+)'/", $e17_src, $e17_m1 );
 preg_match_all( "/(?:const [A-Z_]*EVENT|const EVENT)\s*=\s*'([a-z][a-z_]*)'/", $e17_src, $e17_m2 );
-preg_match_all( "/^\s*'([a-z_]+)'\s*=>\s*__\(/m", substr( $e17_src, (int) strpos( $e17_src, 'public static function event_labels(): array {' ), 6000 ), $e17_m3 );
+// Only the body of event_labels(): it ends its file, so a fixed-length slice would read into whichever file the directory listing yields next.
+$e17_labels_at = (int) strpos( $e17_src, 'public static function event_labels(): array {' );
+$e17_labels    = substr( $e17_src, $e17_labels_at, (int) strpos( $e17_src, "\n\t}\n", $e17_labels_at ) - $e17_labels_at );
+preg_match_all( "/^\s*'([a-z_]+)'\s*=>\s*__\(/m", $e17_labels, $e17_m3 );
 $e17_written = array_unique( array_merge( $e17_m1[1], $e17_m2[1], $e17_m3[1], array( 'api_committed', 'api_released', 'api_reserved' ) ) );
 $e17_missing = array_values( array_diff( $e17_written, VCAP\API\V1\VoucherService::CORE_EVENTS ) );
 check( 'VOUCH-E17-02: CORE_EVENTS lists every event Voucher Captain writes (log() literals, *_EVENT constants, core labels)', count( $e17_written ) > 40 && array() === $e17_missing, implode( ', ', $e17_missing ) );
