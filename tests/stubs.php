@@ -105,7 +105,8 @@ function wc_format_coupon_code( $c ) {
 function get_post_meta( $id, $k = '', $s = false ) { return $GLOBALS['vcap_test_meta'][ $id ][ $k ] ?? ''; }
 function get_posts( $a = array() ) { return array(); }
 function is_wp_error( $v ) { return $v instanceof WP_Error; }
-function current_user_can( $c ) { return false; }
+// Capabilities the test user has: none unless a test sets $GLOBALS['vcap_test_caps'].
+function current_user_can( $c ) { return in_array( $c, (array) ( $GLOBALS['vcap_test_caps'] ?? array() ), true ); }
 function get_current_user_id() { return 0; }
 if ( ! function_exists( 'get_current_blog_id' ) ) {
 	function get_current_blog_id() { return (int) ( $GLOBALS['vcap_test_blog_id'] ?? 1 ); }

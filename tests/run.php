@@ -4456,6 +4456,8 @@ WC_Admin_Settings::$errors = array();
 check( 'SET-VC-23: ACCESSIBILITY.md describes help texts, visible legal notes and the error messages of the settings', str_contains( (string) file_get_contents( VCAP_PATH . 'ACCESSIBILITY.md' ), '### Einstellungen: Hilfetexte und Fehlermeldungen' ) );
 // SET-VC-14/15/16/17: export, import, reset, change log and WP-CLI of the settings (VCAP\SettingsTransfer, VCAP\SettingsLog).
 echo "SET-VC-14..17 settings export, import, reset, change log, WP-CLI\n";
+// K-CAP: the settings tests run as a user with both rights of the register (manage_woocommerce, manage_options).
+$GLOBALS['vcap_test_caps'] = array( 'manage_woocommerce', 'manage_options' );
 $st_saved                     = $GLOBALS['vcap_test_options'] ?? array();
 $GLOBALS['vcap_test_options'] = array( 'vcap_secret' => 'top-secret-key', 'vcap_customer_key_secret' => 'k2', 'vcap_delete_on_uninstall' => 'yes', 'vcap_db_version' => '9', 'vcap_default_template' => 42 );
 $st_export                    = VCAP\SettingsTransfer::export();
@@ -5680,9 +5682,9 @@ $pv62_text     = implode( "\n", array_column( $pv62_rows, 2 ) );
 preg_match_all( '/^\| `(vcap_[a-z0-9_]+)` \| 1\.3\.0 \|/m', (string) file_get_contents( VCAP_PATH . 'docs/HOOKS.md' ), $pv62_hooks );
 $pv62_unnamed = array_values( array_filter( $pv62_hooks[1], static fn( string $hook ) => ! str_contains( $pv62_text, '`' . $hook . '`' ) ) );
 check(
-	'PV-P6-2: VCAP_CONTRACT_VERSION is 1.10.0 (SET-VC-27) and the last row of the contract table in CONNECTORS.md; every hook marked 1.3.0 in docs/HOOKS.md is named in a contract row; readme.txt names contract 1.10.0, API.md the settings hooks of contract 1.8.0',
-	'1.10.0' === ( $pv62_const[1] ?? '' ) && $pv62_last === $pv62_const[1] && array() === $pv62_unnamed && count( $pv62_hooks[1] ) > 15
-		&& str_contains( (string) file_get_contents( VCAP_PATH . 'readme.txt' ), 'VCAP_CONTRACT_VERSION 1.10.0' ) && str_contains( (string) file_get_contents( VCAP_PATH . 'API.md' ), "version_compare( VCAP_CONTRACT_VERSION, '1.8.0', '>=' )" ),
+	'PV-P6-2: VCAP_CONTRACT_VERSION is 1.11.0 (K-CAP) and the last row of the contract table in CONNECTORS.md; every hook marked 1.3.0 in docs/HOOKS.md is named in a contract row; readme.txt names contract 1.11.0, API.md the settings hooks of contract 1.8.0',
+	'1.11.0' === ( $pv62_const[1] ?? '' ) && $pv62_last === $pv62_const[1] && array() === $pv62_unnamed && count( $pv62_hooks[1] ) > 15
+		&& str_contains( (string) file_get_contents( VCAP_PATH . 'readme.txt' ), 'VCAP_CONTRACT_VERSION 1.11.0' ) && str_contains( (string) file_get_contents( VCAP_PATH . 'API.md' ), "version_compare( VCAP_CONTRACT_VERSION, '1.8.0', '>=' )" ),
 	$pv62_last . ' ' . implode( ', ', $pv62_unnamed )
 );
 
@@ -6764,7 +6766,79 @@ check(
 		&& 'vcap_settings_backups is set by the network administrator and cannot be changed on this site.' === VCAP\SettingsRegistry::locked_message( 'vcap_settings_backups' ),
 	$rva_p58_msg
 );
-unset( $GLOBALS['vcap_test_filters']['vcap_setting_locked'], $GLOBALS['rva_locked_now'] );
+unset( $GLOBALS['vcap_test_filters']['vcap_setting_locked'], $GLOBALS['rva_locked_now'], $GLOBALS['vcap_test_caps'] );
+// K-CAP (contract 1.11.0): register attribute "cap" – who may see the value of a setting outside its own page.
+echo "K-CAP register attribute cap\n";
+add_filter(
+	'vcap_settings_registry',
+	static function ( $settings ) {
+		$settings['kcap_admin_only'] = array( 'default' => 'a', 'section' => 'codes', 'cap' => 'manage_options' );
+		$settings['kcap_bad_cap']    = array( 'default' => 'b', 'section' => 'codes', 'cap' => 'Manage Options!' );
+		$settings['kcap_plain']      = array( 'default' => 'c', 'section' => 'codes' );
+		return $settings;
+	}
+);
+VCAP\SettingsRegistry::reset();
+$GLOBALS['vcap_test_options'] = array( 'kcap_admin_only' => 'x', 'kcap_bad_cap' => 'q', 'kcap_plain' => 'y' );
+$GLOBALS['vcap_test_caps']    = array( 'manage_woocommerce' );
+$kcap_caps                    = array( VCAP\SettingsRegistry::get( 'kcap_plain' )['cap'], VCAP\SettingsRegistry::get( 'kcap_admin_only' )['cap'], VCAP\SettingsRegistry::get( 'kcap_bad_cap' )['cap'], VCAP\SettingsRegistry::get( 'vcap_code_length' )['cap'] );
+check(
+	'K-CAP: "cap" defaults to manage_woocommerce, a valid right name is kept, anything else needs manage_options (fail closed); readable() checks it, an unknown key needs manage_options',
+	array( 'manage_woocommerce', 'manage_options', 'manage_options', 'manage_woocommerce' ) === $kcap_caps
+		&& VCAP\SettingsRegistry::readable( 'kcap_plain' ) && ! VCAP\SettingsRegistry::readable( 'kcap_admin_only' ) && ! VCAP\SettingsRegistry::readable( 'kcap_bad_cap' ) && ! VCAP\SettingsRegistry::readable( 'vcap_no_such_setting' )
+		&& array( 'kcap_plain', 'vcap_code_length' ) === VCAP\SettingsRegistry::readable_keys( array( 'kcap_admin_only', 'kcap_plain', 7, 'vcap_code_length', 'vcap_no_such_setting' ) ),
+	wp_json_encode( $kcap_caps )
+);
+$kcap_export = VCAP\SettingsTransfer::export();
+$kcap_all    = VCAP\SettingsTransfer::export( true );
+$kcap_parse  = VCAP\SettingsTransfer::parse( (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'kcap_admin_only' => 'z', 'kcap_plain' => 'w' ) ) ) );
+$kcap_reset  = array( VCAP\SettingsTransfer::resettable( 'codes' ), VCAP\SettingsTransfer::locked_resettable( 'codes' ) );
+check(
+	'K-CAP: export leaves out the settings the user may not see (export( true ) for backups has them); import skips such a setting with a warning and imports the rest; reset leaves them alone',
+	isset( $kcap_export['settings']['kcap_plain'] ) && ! isset( $kcap_export['settings']['kcap_admin_only'] ) && ! isset( $kcap_export['settings']['kcap_bad_cap'] )
+		&& 'x' === ( $kcap_all['settings']['kcap_admin_only'] ?? null ) && 'q' === ( $kcap_all['settings']['kcap_bad_cap'] ?? null )
+		&& is_array( $kcap_parse ) && array( 'kcap_plain' => 'w' ) === $kcap_parse['settings'] && in_array( 'kcap_admin_only needs a right you do not have and is not imported.', $kcap_parse['warnings'], true )
+		&& in_array( 'kcap_plain', $kcap_reset[0], true ) && ! in_array( 'kcap_admin_only', $kcap_reset[0], true ) && ! in_array( 'kcap_bad_cap', $kcap_reset[0], true ),
+	wp_json_encode( array( $kcap_parse, $kcap_reset ) )
+);
+// A backup holds every setting (also one of an add-on that is off by now); a download shows only what the user may see.
+$GLOBALS['vcap_test_options'][ VCAP\SettingsTransfer::BACKUP_OPTION ] = array(
+	100 => array( 'reason' => 'test', 'user' => 1, 'json' => (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'kcap_admin_only' => 'x', 'kcap_plain' => 'y', 'vcap_gone_addon' => 'g' ) ) ) ),
+	90  => array( 'reason' => 'test', 'user' => 1, 'json' => (string) wp_json_encode( array( 'format' => 'voucher-captain-settings', 'version' => 1, 'settings' => array( 'kcap_plain' => 'y' ) ) ) ),
+);
+$kcap_backup_mgr   = json_decode( VCAP\SettingsTransfer::backup_json(), true );
+$kcap_backup_plain = VCAP\SettingsTransfer::backup_json( 90 );
+$GLOBALS['vcap_test_caps'] = array( 'manage_woocommerce', 'manage_options' );
+$kcap_backup_admin = json_decode( VCAP\SettingsTransfer::backup_json(), true );
+check(
+	'K-CAP: a backup download leaves out what the user may not see (settings of an add-on that is off: admins only); a backup with nothing to drop stays as stored; an admin gets all',
+	array( 'kcap_plain' => 'y' ) === ( $kcap_backup_mgr['settings'] ?? null ) && 'voucher-captain-settings' === ( $kcap_backup_mgr['format'] ?? null )
+		&& $GLOBALS['vcap_test_options'][ VCAP\SettingsTransfer::BACKUP_OPTION ][90]['json'] === $kcap_backup_plain
+		&& array( 'kcap_admin_only' => 'x', 'kcap_plain' => 'y', 'vcap_gone_addon' => 'g' ) === ( $kcap_backup_admin['settings'] ?? null ),
+	wp_json_encode( array( $kcap_backup_mgr, $kcap_backup_admin ) )
+);
+$GLOBALS['vcap_test_caps'] = array( 'manage_woocommerce' );
+$kcap_rows                 = array(
+	VCAP\SettingsLog::visible( array( 'key' => 'kcap_admin_only', 'from' => 'a', 'to' => 'x' ) ),
+	VCAP\SettingsLog::visible( array( 'key' => 'kcap_plain', 'from' => 'c', 'to' => 'y' ) ),
+	VCAP\SettingsLog::visible( array( 'key' => 'role:shop_manager:vcap_manage_vouchers', 'from' => 'no', 'to' => 'yes' ) ),
+	VCAP\SettingsLog::visible( array( 'key' => 'vcap_gone_addon', 'from' => '1', 'to' => '2' ) ),
+);
+check(
+	'K-CAP: the change log masks from/to of settings the user may not see (also unknown ones), not role changes; the settings page shows log rows through SettingsLog::visible()',
+	array( VCAP\SettingsLog::MASK, VCAP\SettingsLog::MASK ) === array( $kcap_rows[0]['from'], $kcap_rows[0]['to'] ) && 'kcap_admin_only' === $kcap_rows[0]['key']
+		&& array( 'c', 'y' ) === array( $kcap_rows[1]['from'], $kcap_rows[1]['to'] ) && array( 'no', 'yes' ) === array( $kcap_rows[2]['from'], $kcap_rows[2]['to'] )
+		&& VCAP\SettingsLog::MASK === $kcap_rows[3]['to'] && str_contains( (string) file_get_contents( VCAP_PATH . 'src/Admin/SettingsTools.php' ), '$row    = SettingsLog::visible( $row );' ),
+	wp_json_encode( $kcap_rows )
+);
+$kcap_api = (string) file_get_contents( VCAP_PATH . 'API.md' );
+check(
+	'K-CAP: API.md documents "cap" with the version check of contract 1.11.0 and reset() on a change of user; CONNECTORS.md has the 1.11.0 row',
+	str_contains( $kcap_api, "version_compare( VCAP_CONTRACT_VERSION, '1.11.0', '>=' )" ) && str_contains( $kcap_api, "'cap'" ) && str_contains( $kcap_api, 'set_current_user' )
+		&& str_contains( (string) file_get_contents( VCAP_PATH . 'CONNECTORS.md' ), '1.11.0' )
+);
+unset( $GLOBALS['vcap_test_filters']['vcap_settings_registry'], $GLOBALS['vcap_test_caps'], $GLOBALS['vcap_test_options'][ VCAP\SettingsTransfer::BACKUP_OPTION ] );
+VCAP\SettingsRegistry::reset();
 // RV-P5-10: "Confirm data removal" – switched on there is no input, so no label points to one.
 $rva_p510_render = static function ( string $state ): string {
 	$GLOBALS['vcap_test_options']['vcap_delete_on_uninstall'] = $state;

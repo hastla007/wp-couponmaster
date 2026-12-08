@@ -852,6 +852,28 @@ if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSIO
 }
 ```
 
+**Who may see a setting (contract 1.11.0, K-CAP).** Every register entry has a `cap` – the right needed to see its
+value outside its own page: in the export download, the import, a reset, a downloaded backup and the change log of the
+Vouchers tab. Default `manage_woocommerce` (the right of the tab); a value that is no capability name needs
+`manage_options`. The core checks it for the current user each time (`VCAP\SettingsRegistry::readable( $key )`), WP-CLI
+may always. An import skips a setting the user may not see and says so; the rest of the file is imported. Automatic
+backups keep every exportable setting, so an admin can restore all of them; a download leaves out what the user may
+not see, and settings the register no longer knows (an add-on that is off) unless the user is an admin. An add-on whose
+setting belongs to a page with a stricter right sets it:
+
+```php
+add_filter( 'vcap_settings_registry', function ( array $settings ) {
+    $settings['my_addon_wallet'] = array( 'type' => 'map', 'section' => 'delivery' );
+    if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSION, '1.11.0', '>=' ) ) {
+        $settings['my_addon_wallet']['cap'] = 'manage_options'; // Same right as the add-on's own page.
+    }
+    return $settings;
+} );
+```
+
+Do not check `current_user_can()` inside the filter: the register is kept for the request. An add-on that still does
+(e.g. as fallback before 1.11.0) calls `VCAP\SettingsRegistry::reset()` on `set_current_user`.
+
 | Hook / function | Type | Arguments | Since | Use |
 |---|---|---|---|---|
 | `vcap_loaded` | action | `VCAP\Plugin` | 1.2.0 | Start of the add-on: the services (`vcap()->api_v1`, `->redemptions`, `->issuer` …) exist. Settings entries registered here (`vcap_settings_registry`) count: the register is cached for the request only from `init` and forgotten right after this action (PV-P6-1). |
@@ -865,7 +887,7 @@ if ( defined( 'VCAP_CONTRACT_VERSION' ) && version_compare( VCAP_CONTRACT_VERSIO
 | `vcap_settings_addon_rows` | filter | `array $rows`, `string $section` | 1.3.0 | Settings rows of add-ons (same form as the other Captain cores). Row: `id`, `section` (default: the current one), `title`, `text`, `link` (https only), `render` (callable, gets the row plus `input_id` and `description_id` and prints the add-on's own inputs with its own `name` attributes, e.g. `captain_addon_settings[voucher][key]`; the main input uses `id` = `input_id`, which the row title labels, and `aria-describedby` = `description_id`), `replaces` (hint ids, string or array). The core prints the rows in a block "Add-on settings" and stores nothing for them (`is_option` false); a row without `render`, with a plain-http link or of another section is dropped; a throwing `render` is logged and shows a notice. |
 | `vcap_settings_saved` | action | `string $section` | 1.3.0 | A section of the tab was saved, after WooCommerce stored the core fields – the settings nonce and `manage_woocommerce` are checked. Add-ons read their inputs from `$_POST` here and save them into their own option (register the option with `vcap_settings_registry`, type `map`, for export, change log and WP-CLI). |
 | `vcap_settings_hints` | filter | `array $hints` (each `id`, `section`, `title`, `text`, `link`) | 1.3.0 | Hint lines on add-on functions at the end of a core section (decision S1, docs/FREE-PREMIUM.md rule 3): text only, no form control; list in `config/pro-hints.php` (`white_label`, `sms_delivery`, `wallet_passes`, `bulk_orders`). A row of `vcap_settings_addon_rows` (or a core field) with `'replaces' => '<id>'` (string or array) removes its line. |
-| `vcap_settings_registry` | filter | `array $settings` (option ⇒ `type`, `default`, `min`, `max`, `empty`, `choices`, `section`, `legal`, `export`, `secret`, `fresh`) | 1.3.0 | Settings register (`config/settings.php`, class `VCAP\SettingsRegistry`, SET-VC-01): one entry per option with default, type, bounds, section, legal weight, export and secret flag. Add-ons register their own options here (export without secrets, change log, WP-CLI); core entries cannot be removed. `SettingsRegistry::field( $option, $field )` completes a settings field with id, default and min/max; every number setting is also checked on the server when the tab is saved (out of range → nearest bound, no number → stored value kept). `Settings::defaults()` replaces the constant `Settings::DEFAULTS`, which stays as a deprecated copy of the 1.2.0 defaults (65 options, not maintained). |
+| `vcap_settings_registry` | filter | `array $settings` (option ⇒ `type`, `default`, `min`, `max`, `empty`, `choices`, `section`, `legal`, `export`, `secret`, `cap`, `fresh`) | 1.3.0 | Settings register (`config/settings.php`, class `VCAP\SettingsRegistry`, SET-VC-01): one entry per option with default, type, bounds, section, legal weight, export and secret flag and the right to see it (`cap`, contract 1.11.0, see above). Add-ons register their own options here (export without secrets, change log, WP-CLI); core entries cannot be removed. `SettingsRegistry::field( $option, $field )` completes a settings field with id, default and min/max; every number setting is also checked on the server when the tab is saved (out of range → nearest bound, no number → stored value kept). `Settings::defaults()` replaces the constant `Settings::DEFAULTS`, which stays as a deprecated copy of the 1.2.0 defaults (65 options, not maintained). |
 | `vcap_customer_can_resend` | filter | `bool $allowed` (setting `vcap_customer_can_resend`, default yes), `Voucher` | 1.1.0 | SET-VC-18: whether the buyer may resend a delivered voucher from My Account; the filter gets the setting and wins. |
 | `vcap_customer_can_change`, `vcap_recipient_fix_days`, `vcap_recipient_fix_max`, `vcap_topup_min_remaining_days`, `vcap_checkin_undo_minutes`, `vcap_counter_reversal_minutes` | filter | the setting of the same name, `Voucher` | 1.2.0 | SET-VC-18: customer self-service and deadlines are settings (Settings → Vouchers → Delivery & downloads "Customer self-service", Redemption & balance "Top-ups and counter"; defaults as in 1.2.0: yes, 30 days, 2, 30 days, 10 min, 15 min). Each filter gets the setting instead of the fixed value and wins; the floors of 1.2.0 stay (link at least 1 day, at most 2 corrections, windows not below 0). |
 | `vcap_printed_link_grace_days` | filter | `int $days` (setting `vcap_printed_link_grace_days`, default 30), `Voucher` | 1.3.0 | SET-VC-18: days the download link printed on a voucher (QR code) stays valid after the voucher expired (`Downloads::printed_link_grace_days()`). |
