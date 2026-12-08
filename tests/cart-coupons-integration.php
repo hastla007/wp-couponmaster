@@ -413,14 +413,14 @@ $_POST['_vcap_redeem_nonce']             = wp_create_nonce( VCAP\CouponLink::RED
 $stop_redirect                           = static function ( $location ) {
 	throw new RuntimeException( 'redirect:' . $location );
 };
-add_filter( 'wp_redirect', $stop_redirect );
+add_filter( 'wp_redirect', $stop_redirect, 1 );
 $redirected = '';
 try {
 	( new VCAP\CouponLink( vcap()->settings ) )->handle_redeem_form();
 } catch ( RuntimeException $e ) {
 	$redirected = $e->getMessage();
 }
-remove_filter( 'wp_redirect', $stop_redirect );
+remove_filter( 'wp_redirect', $stop_redirect, 1 );
 unset( $_POST[ VCAP\CouponLink::REDEEM_FIELD ], $_POST['_vcap_redeem_nonce'] );
 vcap_cc_assert( str_starts_with( $redirected, 'redirect:' . wc_get_cart_url() ) && WC()->cart->has_discount( $checked->code ), 'M12-93: "Redeem" applies the code to the cart and shows the cart', $redirected );
 WC()->cart->remove_coupons();
