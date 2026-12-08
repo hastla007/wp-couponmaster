@@ -127,14 +127,15 @@ $_SERVER['REQUEST_URI'] = '/einloesen/?vcap_code=LINK-' . strtoupper( $tag ) . '
 $stop_redirect          = static function ( $location ) {
 	throw new RuntimeException( 'redirect:' . $location );
 };
-add_filter( 'wp_redirect', $stop_redirect );
+// Priority 1: WP-CLI 3.0 hooks wp_redirect itself and hands later callbacks no location.
+add_filter( 'wp_redirect', $stop_redirect, 1 );
 $redirected = '';
 try {
 	$sc->redeem_link();
 } catch ( RuntimeException $e ) {
 	$redirected = substr( $e->getMessage(), strlen( 'redirect:' ) );
 }
-remove_filter( 'wp_redirect', $stop_redirect );
+remove_filter( 'wp_redirect', $stop_redirect, 1 );
 unset( $_GET['vcap_code'] );
 vcap_sc_assert( '' !== $redirected && ! str_contains( $redirected, 'vcap_code' ) && str_contains( $redirected, 'utm_source=mail' ), 'a redeem link redirects to the URL without the code' );
 // M12-50: the redirect target is a URL no page cache has a copy of (random query argument, new on every link).
@@ -157,13 +158,13 @@ WC()->session     = $fresh;
 $follow           = static function ( string $code ) use ( $sc, $stop_redirect ) {
 	$_GET['vcap_code']      = $code;
 	$_SERVER['REQUEST_URI'] = '/einloesen/?vcap_code=' . rawurlencode( $code );
-	add_filter( 'wp_redirect', $stop_redirect );
+	add_filter( 'wp_redirect', $stop_redirect, 1 );
 	try {
 		$sc->redeem_link();
 	} catch ( RuntimeException $e ) {
 		unset( $e );
 	}
-	remove_filter( 'wp_redirect', $stop_redirect );
+	remove_filter( 'wp_redirect', $stop_redirect, 1 );
 	unset( $_GET['vcap_code'] );
 };
 unset( $_COOKIE[ VCAP\Shortcodes::PREFILL_COOKIE ] );
