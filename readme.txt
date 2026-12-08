@@ -2,7 +2,7 @@
 Contributors: hastla007
 Tags: woocommerce, gift card, voucher, pdf, store credit
 Requires at least: 7.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.5
 WC requires at least: 11.2.2
 WC tested up to: 11.3
@@ -79,6 +79,8 @@ On the same site (no external transfer): with Pass Captain active, ticket exchan
 == Changelog ==
 
 = 1.3.0 =
+* Changed: tested up to WordPress 7.2 (CI installs WordPress 7.2).
+* Security: every settings register entry names the right needed to see its value outside its own page ("cap", default manage_woocommerce); export and backup downloads, import, reset and the change log respect it, WP-CLI may always (contract 1.11.0).
 * Fixed (final review of the 1.3.0 settings): a shortfall hold of the plugin never books balances back, also with "On hold" as a book-back status; voucher numbers are never given twice when "Start again at 1" changes; the retention cleanup leaves vouchers alone that still count (never expire, grace period); the staff extension limit counts from the original expiry date for all steps together; the grace period ends on a calendar day of the shop time zone; locked settings stay unchanged in WP-CLI, the setup checklist and the table fields; settings exports of older values and of add-on maps can be imported again; legal links keep percent-encoded characters; the DATEV document field 2 keeps the end of a voucher number; the automatic CSV separator follows the chosen decimal sign; an add-on settings row labels its input; smaller text and accessibility fixes.
 * Dev: add-ons show their own settings rows in the "Vouchers" tab with vcap_settings_addon_rows (own rendering, nothing stored by the core) and save them into their own option on vcap_settings_saved; vcap_settings_fields stays for the core's WooCommerce fields.
 * Changed (owner decisions): an uninstall that keeps the data now keeps the role rights and the saved "Rights per role" table – they go only with "Remove all data" (OD-6); "Invalid code attempts" of the redemption API is at least 1, a stored 0 counts as 1 (OD-7); "Book balances back at" offers every order status except the paid ones, default unchanged (OD-8).

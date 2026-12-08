@@ -109,9 +109,9 @@ jobs:
         run: composer install --no-interaction --prefer-dist
       - name: Download WP-CLI
         run: curl --fail --silent --show-error https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar --output wp-cli.phar
-      - name: Install WordPress 7.1.4
+      - name: Install WordPress 7.2
         run: |
-          php wp-cli.phar core download --path=wp-test --version=7.1.4
+          php wp-cli.phar core download --path=wp-test --version=7.2
           php wp-cli.phar config create --path=wp-test --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           php wp-cli.phar core install --path=wp-test --url=http://localhost --title="Voucher Captain CI" --admin_user=admin --admin_password=ci-password --admin_email=ci@example.test
       - name: Build, install, and update the release ZIP
@@ -256,7 +256,7 @@ jobs:
         run: curl --fail --silent --show-error https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar --output wp-cli.phar
       - name: Install WordPress, WooCommerce, ${{ matrix.slug }} ${{ matrix.version }} and the release ZIP
         run: |
-          php wp-cli.phar core download --path=wp-test --version=7.1.4
+          php wp-cli.phar core download --path=wp-test --version=7.2
           php wp-cli.phar config create --path=wp-test --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           php wp-cli.phar core install --path=wp-test --url=http://localhost --title="Voucher Captain ecosystem" --admin_user=admin --admin_password=ci-password --admin_email=ci@example.test
           php wp-cli.phar --path=wp-test plugin install woocommerce --version=11.3.0 --activate
@@ -318,7 +318,7 @@ jobs:
       - name: Multisite network with Voucher Captain network-activated
         run: |
           WP="php wp-cli.phar --path=wp-test"
-          php wp-cli.phar core download --path=wp-test --version=7.1.4
+          php wp-cli.phar core download --path=wp-test --version=7.2
           php wp-cli.phar config create --path=wp-test --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           $WP core multisite-install --url=http://localhost --title="Voucher Captain network" --admin_user=admin --admin_password=ci-password --admin_email=ci@example.test
           $WP site create --slug=before --title="Existing site"
@@ -446,7 +446,7 @@ jobs:
       - name: Install WordPress, WooCommerce and the previous release with data
         run: |
           WP="php wp-cli.phar --path=wp-test"
-          php wp-cli.phar core download --path=wp-test --version=7.1.4
+          php wp-cli.phar core download --path=wp-test --version=7.2
           php wp-cli.phar config create --path=wp-test --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           $WP core install --url=http://localhost --title="Voucher Captain upgrade" --admin_user=admin --admin_password=ci-password --admin_email=ci@example.test
           $WP plugin install woocommerce --version=11.3.0 --activate
@@ -513,7 +513,7 @@ jobs:
         run: curl --fail --silent --show-error https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar --output wp-cli.phar
       - name: Install WordPress, WooCommerce, Pass Captain and the release ZIP
         run: |
-          php wp-cli.phar core download --path=wp-test --version=7.1.4
+          php wp-cli.phar core download --path=wp-test --version=7.2
           php wp-cli.phar config create --path=wp-test --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           php wp-cli.phar core install --path=wp-test --url=http://localhost --title="Voucher + Pass Captain" --admin_user=admin --admin_password=ci-password --admin_email=ci@example.test
           php wp-cli.phar --path=wp-test plugin install woocommerce --version=11.3.0 --activate
@@ -579,7 +579,7 @@ jobs:
         run: curl --fail --silent --show-error https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar --output wp-cli.phar
       - name: Install WordPress, WooCommerce, Form Captain and the release ZIP
         run: |
-          php wp-cli.phar core download --path=wp-test --version=7.1.4
+          php wp-cli.phar core download --path=wp-test --version=7.2
           php wp-cli.phar config create --path=wp-test --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           php wp-cli.phar core install --path=wp-test --url=http://localhost --title="Voucher + Form Captain" --admin_user=admin --admin_password=ci-password --admin_email=ci@example.test
           php wp-cli.phar --path=wp-test plugin install woocommerce --version=11.2.2 --activate
@@ -632,7 +632,7 @@ jobs:
         run: curl --fail --silent --show-error https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar --output wp-cli.phar
       - name: Install WordPress, WooCommerce, Yoast SEO and the release ZIP
         run: |
-          php wp-cli.phar core download --path=wp-test --version=7.1.4
+          php wp-cli.phar core download --path=wp-test --version=7.2
           php wp-cli.phar config create --path=wp-test --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           php wp-cli.phar --path=wp-test config set WP_DEBUG true --raw
           php wp-cli.phar --path=wp-test config set WP_DEBUG_LOG true --raw
@@ -878,7 +878,7 @@ jobs:
         run: curl --fail --silent --show-error https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar --output wp-cli.phar
       - name: Install WordPress, WooCommerce, Plugin Check and the release ZIP
         run: |
-          php wp-cli.phar core download --path=wp-test --version=7.1.4
+          php wp-cli.phar core download --path=wp-test --version=7.2
           php wp-cli.phar config create --path=wp-test --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
           php wp-cli.phar core install --path=wp-test --url=http://localhost --title="Voucher Captain plugin check" --admin_user=admin --admin_password=ci-password --admin_email=ci@example.test
           php wp-cli.phar --path=wp-test plugin install woocommerce --version=11.3.0 --activate

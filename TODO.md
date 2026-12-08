@@ -20,6 +20,13 @@ Hier stehen alle Fragen, die nur der Inhaber beantworten kann. Die zugehörigen 
 
 Diese Liste ist eine Arbeitsliste, kein verifizierter Fortschrittsbericht. Abgehakt sind nur Punkte, die im Code umgesetzt **und** geprüft sind; der Nachweis steht in der Aufgabe. Teilweise erledigte Punkte bleiben offen und tragen einen Vermerk *(teilweise: …)*.
 
+### Stand 08.12.2026
+
+- **Seit 01.12.2026 auf `main`:** PR #36/#37 (Abhängigkeiten), #38 (TODO), #41 (CI unter WP-CLI 3.0, E17-02-Test, SET-VC-27 abgehakt), #42 (F3: Einstellungsseiten ohne axe-Befunde, SET-VC-28 abgehakt nach captain-pro#75).
+- **K-CAP (Vertrag 1.11.0, 08.12.2026):** Register-Attribut `cap` – Recht, um den Wert einer Einstellung außerhalb ihrer Seite zu sehen (Standard `manage_woocommerce`, ungültiger Name → `manage_options`); `SettingsRegistry::readable()`/`readable_keys()`. Export- und Sicherungs-Download, Import (überspringt mit Hinweis), Zurücksetzen und Änderungsprotokoll (Werte maskiert) beachten es, automatische Sicherungen bleiben vollständig, WP-CLI darf immer. API.md „Who may see a setting“, CONNECTORS.md, Tests „K-CAP: …“.
+- **WordPress 7.2 (08.12.2026):** `Tested up to: 7.2`, alle CI-Jobs installieren WordPress 7.2 statt 7.1.4 (Plugin Check meldete sonst `outdated_tested_upto_header`); COMPATIBILITY.md, README.md, RELEASE_CHECKLIST.md, SCOPE.md angepasst.
+- **Prüfrunde 01.12.2026:** 22 Aufgaben DEC-D1-1 … DEC-D3-10 weiter offen (Abschnitt „Prüfphase Einstellungen und neue Funktionen“ → „Prüfrunde 01.12.2026“).
+
 ### Stand 30.11.2026
 
 - **Seit 23.11.2026 auf `main`:** PR #23 (SET-VC-S10 und Inhaberentscheidungen OD-1 … OD-9), #32 (SET-VC-27 Kern-Teil, Vertrag 1.10.0), #22/#25/#33 (Abhängigkeiten, chillerlan/php-qrcode 6). Plugin-Version bleibt 1.3.0, `VCAP_CONTRACT_VERSION` 1.10.0.
@@ -32,7 +39,7 @@ Diese Liste ist eine Arbeitsliste, kein verifizierter Fortschrittsbericht. Abgeh
 - **Lizenz:** Entscheidung vom 13.11.2026 – der Kern ist frei, ohne Lizenz- und Update-Code (docs/FREE-PREMIUM.md, `tests/license-guard.php`). Das Add-on liegt in `hastla007/captain-pro`; Projekt-Connectoren sind eigene Lizenzprodukte (Entscheidung 17).
 - **Prüfstand von `main` 1.3.0 (23.11.2026):** vollständiger Lauf von „Plugin smoke tests“ auf `main` (`b801e2e`, GitHub-Actions-Lauf 45151762580) grün, alle 23 Jobs; lokal `php tests/run.php` 733 Prüfungen bestanden, Lizenzwächter, Hook-, POT-, E-Mail- und Rechtstext-Prüfung grün, PHPCS (WordPress, WooCommerce-Core) auf `src/API/V1`, `src/Contracts`, `src/Integrations/FormCaptain` ohne Befund. Die WordPress-Integrationssuiten, PHPStan und die Matrix laufen nur in der CI (`.github/workflows/plugin-smoke.yml`).
 - **Prüfrunde 01.12.2026** (Abschnitt „Prüfphase Einstellungen und neue Funktionen“ → „Prüfrunde 01.12.2026“): drei Prüfer, 22 neue Aufgaben DEC-D1-1 … DEC-D3-10 (9 WICHTIG, 13 OPTIMIERUNG, kein KRITISCH), noch offen.
-- **Zählung (01.12.2026):** 37 Aufgaben offen, 868 erledigt (Befehl: `grep -c '^\s*- \[ \]' TODO.md` und `grep -c '^\s*- \[x\]' TODO.md`).
+- **Zählung (08.12.2026):** 35 Aufgaben offen, 870 erledigt (Befehl: `grep -c '^\s*- \[ \]' TODO.md` und `grep -c '^\s*- \[x\]' TODO.md`).
 
 ## Einstellungen für den Verkauf (Analyse vom 23.11.2026)
 
