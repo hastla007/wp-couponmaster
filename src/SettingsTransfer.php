@@ -126,13 +126,16 @@ final class SettingsTransfer {
 	}
 
 	/**
-	 * The export document.
+	 * The export document: the exportable settings the current user may see (K-CAP, SettingsRegistry::readable()), or
+	 * all of them for an automatic backup.
 	 *
+	 * @param bool $all true = every exportable setting, whoever runs it (automatic backups, restored by an admin).
 	 * @return array{format: string, version: int, plugin_version: string, exported_at: string, settings: array<string, mixed>}
 	 */
-	public static function export(): array {
+	public static function export( bool $all = false ): array {
 		$settings = array();
-		foreach ( self::exportable() as $key ) {
+		$keys     = self::exportable();
+		foreach ( $all ? $keys : SettingsRegistry::readable_keys( $keys ) as $key ) {
 			$settings[ $key ] = self::stored( $key );
 		}
 		return array(
@@ -144,9 +147,13 @@ final class SettingsTransfer {
 		);
 	}
 
-	/** The export document as pretty-printed JSON. */
-	public static function export_json(): string {
-		return (string) wp_json_encode( self::export(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+	/**
+	 * The export document as pretty-printed JSON.
+	 *
+	 * @param bool $all See export().
+	 */
+	public static function export_json( bool $all = false ): string {
+		return (string) wp_json_encode( self::export( $all ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 	}
 
 	/** File name of a download (site host and date). */
@@ -159,7 +166,8 @@ final class SettingsTransfer {
 	/**
 	 * Checks an export document. Refused as a whole (WP_Error with every problem) when it is no JSON object of this
 	 * format, its version is missing or newer, it holds a secret or a setting that is never exported, or any value
-	 * is invalid. Keys this site does not know are skipped and listed in "unknown".
+	 * is invalid. Keys this site does not know are skipped and listed in "unknown"; a setting the current user may not
+	 * see (K-CAP, register attribute "cap") is skipped with a note in "warnings" – the rest of the file is imported.
 	 *
 	 * PV-P1-2: values an export from before this version may hold are read like the settings page reads them (with a
 	 * note in "warnings"): a country table as text from before 1.3.0 becomes its readable rows (lines that cannot be
@@ -205,6 +213,12 @@ final class SettingsTransfer {
 			if ( $entry['secret'] || ! $entry['export'] ) {
 				/* translators: %s: option name */
 				$errors[] = sprintf( __( '%s is never part of a settings export.', 'voucher-captain' ), $key );
+				continue;
+			}
+			if ( ! SettingsRegistry::readable( $key ) ) {
+				// K-CAP: e.g. a shop manager importing an admin's full export – this setting stays, the rest is imported.
+				/* translators: %s: option name */
+				$warnings[] = sprintf( __( '%s needs a right you do not have and is not imported.', 'voucher-captain' ), $key );
 				continue;
 			}
 			if ( SettingsRegistry::locked( $key ) ) {
@@ -574,8 +588,8 @@ final class SettingsTransfer {
 	 * @return string[]
 	 */
 	public static function resettable( ?string $section = null ): array {
-		// SET-VC-34: a setting locked on this site is not reset either.
-		return array_values( array_filter( self::exportable( $section ), static fn( string $key ) => SettingsRegistry::HIDDEN !== SettingsRegistry::get( $key )['section'] && ! SettingsRegistry::locked( $key ) ) );
+		// SET-VC-34: a setting locked on this site is not reset either; K-CAP: nor one the current user may not see.
+		return array_values( array_filter( self::exportable( $section ), static fn( string $key ) => SettingsRegistry::HIDDEN !== SettingsRegistry::get( $key )['section'] && ! SettingsRegistry::locked( $key ) && SettingsRegistry::readable( $key ) ) );
 	}
 
 	/**
@@ -585,7 +599,7 @@ final class SettingsTransfer {
 	 * @return string[]
 	 */
 	public static function locked_resettable( ?string $section = null ): array {
-		return SettingsRegistry::locked_keys( array_filter( self::exportable( $section ), static fn( string $key ) => SettingsRegistry::HIDDEN !== SettingsRegistry::get( $key )['section'] ) );
+		return SettingsRegistry::locked_keys( array_filter( self::exportable( $section ), static fn( string $key ) => SettingsRegistry::HIDDEN !== SettingsRegistry::get( $key )['section'] && SettingsRegistry::readable( $key ) ) );
 	}
 
 	/**
@@ -682,7 +696,7 @@ final class SettingsTransfer {
 	 */
 	public static function backup( string $reason ): int {
 		$backups = self::backups();
-		$json    = self::export_json();
+		$json    = self::export_json( true ); // K-CAP: the whole state, so an admin can restore it; downloads are filtered.
 		$newest  = reset( $backups );
 		if ( false !== $newest && self::same_settings( $newest['json'], $json ) ) {
 			return (int) key( $backups ); // PV-P2-6: the newest backup holds these settings already.
@@ -752,14 +766,35 @@ final class SettingsTransfer {
 		return $count;
 	}
 
-	/** JSON of a backup ('' when there is none; 0 = the newest). */
+	/**
+	 * JSON of a backup ('' when there is none; 0 = the newest), as the current user may see it (K-CAP): settings
+	 * without the right of their "cap" are left out, and so are settings the register no longer knows (e.g. of an
+	 * add-on that is off) unless the user is an admin (SettingsRegistry::readable()).
+	 */
 	public static function backup_json( int $time = 0 ): string {
 		$backups = self::backups();
 		if ( 0 === $time ) {
 			$first = reset( $backups );
-			return false === $first ? '' : $first['json'];
+			$json  = false === $first ? '' : $first['json'];
+		} else {
+			$json = $backups[ $time ]['json'] ?? '';
 		}
-		return $backups[ $time ]['json'] ?? '';
+		return '' === $json ? '' : self::readable_json( $json );
+	}
+
+	/** K-CAP: an export document without the settings the current user may not see (other JSON unchanged). */
+	private static function readable_json( string $json ): string {
+		$data = json_decode( $json, true );
+		if ( ! is_array( $data ) || ! isset( $data['settings'] ) || ! is_array( $data['settings'] ) ) {
+			return $json;
+		}
+		$keys = array_map( 'strval', array_keys( $data['settings'] ) );
+		$keep = SettingsRegistry::readable_keys( $keys );
+		if ( count( $keep ) === count( $keys ) ) {
+			return $json;
+		}
+		$data['settings'] = array_intersect_key( $data['settings'], array_flip( $keep ) );
+		return (string) wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 	}
 
 	/**

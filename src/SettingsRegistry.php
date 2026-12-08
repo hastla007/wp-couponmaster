@@ -35,7 +35,14 @@ final class SettingsRegistry {
 		'legal'   => false,
 		'export'  => true,
 		'secret'  => false,
+		'cap'     => self::CAP,
 	);
+
+	/** K-CAP: right an entry needs by default (that of the Vouchers settings tab). */
+	public const CAP = 'manage_woocommerce';
+
+	/** K-CAP: right of an entry whose "cap" is no valid capability name (fail closed). */
+	public const CAP_FALLBACK = 'manage_options';
 
 	/** @var array<string, mixed>|null config/settings.php as read. */
 	private static ?array $config = null;
@@ -66,7 +73,10 @@ final class SettingsRegistry {
 		return self::$config;
 	}
 
-	/** Forgets the cached register (tests, or after an add-on changed its filter late). */
+	/**
+	 * Forgets the cached register: tests, an add-on that changed its filter late, or an add-on whose filter depends on
+	 * the current user and the user changed (hook "set_current_user"; public and kept, contract 1.11.0).
+	 */
 	public static function reset(): void {
 		self::$cache       = null;
 		self::$cache_hooks = null;
@@ -171,7 +181,35 @@ final class SettingsRegistry {
 		$entry['legal']   = (bool) $entry['legal'];
 		$entry['secret']  = (bool) $entry['secret'];
 		$entry['export']  = ! $entry['secret'] && (bool) $entry['export'];
+		// K-CAP: a right name as WordPress uses it; anything else (a typo, an array) needs the admin right.
+		$entry['cap'] = is_string( $entry['cap'] ) && preg_match( '/^[a-z0-9_]{1,64}$/', $entry['cap'] ) ? $entry['cap'] : self::CAP_FALLBACK;
 		return $entry;
+	}
+
+	/**
+	 * K-CAP: whether the current user may see the value of a setting outside its own page – export, import, reset,
+	 * the download of a backup and the change log. Checked when used (never cached with the register), so a change of
+	 * the user or of a role in the same request counts. WP-CLI may always (shell access to the site); a setting the
+	 * register does not know (e.g. of an add-on that is off) needs the admin right.
+	 *
+	 * @since 1.3.0 (contract 1.11.0)
+	 */
+	public static function readable( string $key ): bool {
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return true;
+		}
+		$entry = self::get( $key );
+		return current_user_can( null === $entry ? self::CAP_FALLBACK : (string) $entry['cap'] );
+	}
+
+	/**
+	 * K-CAP: the settings of $keys the current user may see (see readable()), order kept.
+	 *
+	 * @param string[] $keys Option names.
+	 * @return string[]
+	 */
+	public static function readable_keys( array $keys ): array {
+		return array_values( array_filter( $keys, static fn( $key ) => is_string( $key ) && self::readable( $key ) ) );
 	}
 
 	/** Whether $key is a setting of the register. */
