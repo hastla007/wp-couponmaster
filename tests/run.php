@@ -3601,7 +3601,10 @@ foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( VCAP_PA
 }
 preg_match_all( "/->log\(\s*[^,]+,\s*'([a-z_]+)'/", $e17_src, $e17_m1 );
 preg_match_all( "/(?:const [A-Z_]*EVENT|const EVENT)\s*=\s*'([a-z][a-z_]*)'/", $e17_src, $e17_m2 );
-preg_match_all( "/^\s*'([a-z_]+)'\s*=>\s*__\(/m", substr( $e17_src, (int) strpos( $e17_src, 'public static function event_labels(): array {' ), 6000 ), $e17_m3 );
+// Only the body of event_labels(): it ends its file, so a fixed-length slice would read into whichever file the directory listing yields next.
+$e17_labels_at = (int) strpos( $e17_src, 'public static function event_labels(): array {' );
+$e17_labels    = substr( $e17_src, $e17_labels_at, (int) strpos( $e17_src, "\n\t}\n", $e17_labels_at ) - $e17_labels_at );
+preg_match_all( "/^\s*'([a-z_]+)'\s*=>\s*__\(/m", $e17_labels, $e17_m3 );
 $e17_written = array_unique( array_merge( $e17_m1[1], $e17_m2[1], $e17_m3[1], array( 'api_committed', 'api_released', 'api_reserved' ) ) );
 $e17_missing = array_values( array_diff( $e17_written, VCAP\API\V1\VoucherService::CORE_EVENTS ) );
 check( 'VOUCH-E17-02: CORE_EVENTS lists every event Voucher Captain writes (log() literals, *_EVENT constants, core labels)', count( $e17_written ) > 40 && array() === $e17_missing, implode( ', ', $e17_missing ) );
@@ -3753,6 +3756,10 @@ check( 'SET-VC-27: the row prints title, the add-on\'s own input (own name), tex
 check( 'RV-P5-1: the row title labels the add-on\'s main input (input_id) and the text has the id given as description_id', str_contains( $s27_html, '<label for="vcap_addon_sms_log_days">SMS log</label>' ) && str_contains( $s27_html, 'id="vcap_addon_sms_log_days" aria-describedby="vcap_addon_sms_log_days-description"' ) && str_contains( $s27_html, '<p class="description" id="vcap_addon_sms_log_days-description">' ), $s27_html );
 remove_filter( 'vcap_settings_addon_rows', $s27_rows, 10 );
 check( 'SET-VC-27: without rows the section is unchanged', array( array( 'id' => 'vcap_x' ) ) === VCAP\Admin\AddonRows::append( array( array( 'id' => 'vcap_x' ) ), 'delivery' ) );
+
+// F3: help tips on the Vouchers tab get role="img" (axe aria-prohibited-attr); other markup stays as it is.
+$f3_tip = '<span class="woocommerce-help-tip" tabindex="0" aria-label="Days" data-tip="Days"></span>';
+check( 'F3: a WooCommerce help tip on the Vouchers tab becomes an image with its aria-label as name; one with a role or other HTML is left alone', '<span class="woocommerce-help-tip" role="img" tabindex="0" aria-label="Days" data-tip="Days"></span>' === VCAP\Settings::help_tip_role( $f3_tip ) && '<span class="woocommerce-help-tip" role="note" aria-label="x"></span>' === VCAP\Settings::help_tip_role( '<span class="woocommerce-help-tip" role="note" aria-label="x"></span>' ) && '<em>x</em>' === VCAP\Settings::help_tip_role( '<em>x</em>' ) && null === VCAP\Settings::help_tip_role( null ) );
 $s27_src = (string) file_get_contents( VCAP_PATH . 'src/Settings.php' );
 check( 'SET-VC-27: "vcap_settings_saved" fires after WooCommerce saved the section; rows are appended before the hint lines', (bool) preg_match( "/save_fields\\(.*?do_action\\( 'vcap_settings_saved', \\(string\\) \\\$current_section \\);/s", $s27_src ) && strpos( $s27_src, 'AddonRows::append(' ) < strpos( $s27_src, 'ProHints::append( $fields' ) );
 $e17_main = (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' );

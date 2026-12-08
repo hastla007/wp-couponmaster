@@ -271,18 +271,39 @@ final class Settings {
 
 	public function sections(): void {
 		global $current_section;
-		$links = array();
-		foreach ( $this->section_list() as $id => $label ) {
+		$links    = array();
+		$sections = $this->section_list();
+		$last     = array_key_last( $sections );
+		foreach ( $sections as $id => $label ) {
 			$url     = admin_url( 'admin.php?page=wc-settings&tab=vcap&section=' . sanitize_title( $id ) );
-			$links[] = '<li><a href="' . esc_url( $url ) . '" class="' . ( $current_section === $id ? 'current' : '' ) . '">' . esc_html( $label ) . '</a></li>';
+			$current = $current_section === $id;
+			// The separator stays inside the <li> (as in WooCommerce): text directly in a <ul> breaks the list for screen readers (axe "list").
+			$links[] = '<li><a href="' . esc_url( $url ) . '" class="' . ( $current ? 'current' : '' ) . '"' . ( $current ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>' . ( $last === $id ? '' : ' | ' ) . '</li>';
 		}
-		echo '<ul class="subsubsub">' . implode( ' | ', $links ) . '</ul><br class="clear" />'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<ul class="subsubsub">' . implode( '', $links ) . '</ul><br class="clear" />'; // phpcs:ignore WordPress.Security.EscapeOutput
 	}
 
 	public function output(): void {
 		global $current_section;
+		add_filter( 'wc_help_tip', array( self::class, 'help_tip_role' ) );
 		// PV-P5-2: a hidden "Save changes" button first, so Enter in a field saves instead of running an action button.
 		\WC_Admin_Settings::output_fields( array_merge( array( Admin\SettingsUi::default_submit_field() ), $this->fields( (string) $current_section ) ) );
+		remove_filter( 'wc_help_tip', array( self::class, 'help_tip_role' ) );
+	}
+
+	/**
+	 * F3: WooCommerce's help tip is a <span> with aria-label but no role – axe "aria-prohibited-attr", and screen
+	 * readers may skip the name. On the Vouchers tab it becomes an image with that name (the tooltip itself still
+	 * comes from data-tip, tabindex keeps it reachable by keyboard).
+	 *
+	 * @param mixed $html Help tip HTML from wc_help_tip().
+	 * @return mixed
+	 */
+	public static function help_tip_role( $html ) {
+		if ( ! is_string( $html ) || false !== strpos( $html, ' role=' ) ) {
+			return $html;
+		}
+		return preg_replace( '/^<span class="woocommerce-help-tip"/', '<span class="woocommerce-help-tip" role="img"', $html, 1 ) ?? $html;
 	}
 
 	public function save(): void {

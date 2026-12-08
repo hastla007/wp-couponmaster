@@ -142,7 +142,7 @@ final class CountryProfilesAdmin {
 		}
 		$html  = '<div class="vcap-profile-preview" role="region" aria-labelledby="vcap_profile_preview_title">';
 		/* translators: %s: profile name, e.g. Germany */
-		$html .= '<h4 id="vcap_profile_preview_title">' . esc_html( sprintf( __( 'Suggested changes: %s', 'voucher-captain' ), CountryProfiles::label( $id ) ) ) . '</h4>';
+		$html .= '<h3 id="vcap_profile_preview_title">' . esc_html( sprintf( __( 'Suggested changes: %s', 'voucher-captain' ), CountryProfiles::label( $id ) ) ) . '</h3>';
 		$html .= '<p><strong>' . esc_html( CountryProfiles::status( $id ) ) . '</strong></p>';
 		$html .= '<input type="hidden" name="vcap_profile_id" value="' . esc_attr( $id ) . '">';
 		if ( ! array_filter( $items, static fn( array $item ) => $item['changed'] || '' !== $item['error'] ) ) {

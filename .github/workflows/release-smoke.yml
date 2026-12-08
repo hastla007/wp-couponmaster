@@ -78,6 +78,8 @@ jobs:
           printf "define( 'FS_METHOD', 'direct' );\n" | php wp-cli.phar config create --path=wp-test --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check --extra-php
           $WP core install --url="https://release-smoke-${GITHUB_RUN_ID}.invalid" --title="Voucher Captain release smoke" --admin_user=admin --admin_password="$(openssl rand -hex 16)" --admin_email=ci@example.test --skip-email
           $WP plugin install woocommerce --version=11.3.0 --activate
+          # WP-CLI 3.0 runs `wp plugin …` in the admin context: WooCommerce's activation redirect to its setup wizard would end the next command silently.
+          $WP transient delete _wc_activation_redirect
       - name: The draft's ZIP – over the previous release, then checked
         run: |
           WP="php wp-cli.phar --path=wp-test"

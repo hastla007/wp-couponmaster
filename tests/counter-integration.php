@@ -344,7 +344,7 @@ $w12_page = static function ( array $post ) use ( $w12_ticket ): array {
 		}
 		return $template;
 	};
-	add_filter( 'wp_redirect', $stop_redirect );
+	add_filter( 'wp_redirect', $stop_redirect, 1 );
 	add_filter( 'wc_get_template', $stop_template, 10, 3 );
 	$out = '';
 	try {
@@ -352,7 +352,7 @@ $w12_page = static function ( array $post ) use ( $w12_ticket ): array {
 	} catch ( RuntimeException $e ) {
 		$out = $e->getMessage();
 	}
-	remove_filter( 'wp_redirect', $stop_redirect );
+	remove_filter( 'wp_redirect', $stop_redirect, 1 );
 	remove_filter( 'wc_get_template', $stop_template, 10 );
 	$_GET  = array();
 	$_POST = array();
