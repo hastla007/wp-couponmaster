@@ -1,4 +1,5 @@
 const { test, expect } = require( '@playwright/test' );
+const AxeBuilder = require( '@axe-core/playwright' ).default;
 const { expectAccessible, login, state, trackPluginErrors } = require( './helpers' );
 
 test.describe( 'Admin with Yoast SEO active', () => {
@@ -79,4 +80,19 @@ test.describe( 'Admin with Yoast SEO active', () => {
 		expect( dialogs ).toEqual( [] );
 		expect( errors ).toEqual( [] );
 	} );
+
+	// F3 (captain-pro TODO §29): axe on every section of the "Vouchers" settings tab, every impact, the whole
+	// settings form. Only nodes of WooCommerce's selectWoo combobox are left out (not Voucher Captain markup).
+	for ( const section of [ '', 'redemption', 'promotions', 'codes', 'delivery', 'counter', 'privacy', 'api' ] ) {
+		test( `settings section "${ section || 'general' }" has no axe findings`, async ( { page } ) => {
+			await page.goto( `/wp-admin/admin.php?page=wc-settings&tab=vcap&section=${ section }` );
+			await expect( page.locator( '#mainform' ) ).toBeVisible();
+			const results = await new AxeBuilder( { page } ).include( '#mainform' ).analyze();
+			const found = results.violations
+				.map( ( v ) => ( { ...v, nodes: v.nodes.filter( ( n ) => ! n.target.join( ' ' ).includes( 'select2' ) ) } ) )
+				.filter( ( v ) => v.nodes.length > 0 )
+				.map( ( v ) => `${ v.id } (${ v.impact }): ${ v.nodes.map( ( n ) => `${ n.target.join( ' ' ) } ${ n.html.slice( 0, 160 ) }` ).join( ' | ' ) }` );
+			expect( found ).toEqual( [] );
+		} );
+	}
 } );

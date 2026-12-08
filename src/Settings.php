@@ -271,12 +271,16 @@ final class Settings {
 
 	public function sections(): void {
 		global $current_section;
-		$links = array();
-		foreach ( $this->section_list() as $id => $label ) {
+		$links    = array();
+		$sections = $this->section_list();
+		$last     = array_key_last( $sections );
+		foreach ( $sections as $id => $label ) {
 			$url     = admin_url( 'admin.php?page=wc-settings&tab=vcap&section=' . sanitize_title( $id ) );
-			$links[] = '<li><a href="' . esc_url( $url ) . '" class="' . ( $current_section === $id ? 'current' : '' ) . '">' . esc_html( $label ) . '</a></li>';
+			$current = $current_section === $id;
+			// The separator stays inside the <li> (as in WooCommerce): text directly in a <ul> breaks the list for screen readers (axe "list").
+			$links[] = '<li><a href="' . esc_url( $url ) . '" class="' . ( $current ? 'current' : '' ) . '"' . ( $current ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>' . ( $last === $id ? '' : ' | ' ) . '</li>';
 		}
-		echo '<ul class="subsubsub">' . implode( ' | ', $links ) . '</ul><br class="clear" />'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<ul class="subsubsub">' . implode( '', $links ) . '</ul><br class="clear" />'; // phpcs:ignore WordPress.Security.EscapeOutput
 	}
 
 	public function output(): void {
