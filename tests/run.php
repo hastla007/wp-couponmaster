@@ -5675,7 +5675,7 @@ $GLOBALS['vcap_test_options'] = $pv61_saved;
 $pv62_main = (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' );
 $pv62_conn = (string) file_get_contents( VCAP_PATH . 'CONNECTORS.md' );
 preg_match( "/define\( 'VCAP_CONTRACT_VERSION', '(\d+\.\d+\.\d+)' \);/", $pv62_main, $pv62_const );
-preg_match_all( '/^\| (1\.\d+\.\d+) \| \d+\.\d+\.\d+ \| (.*) \|$/m', $pv62_conn, $pv62_rows, PREG_SET_ORDER );
+preg_match_all( '/^ *\| (1\.\d+\.\d+) \| \d+\.\d+\.\d+ \| (.*) \|$/m', $pv62_conn, $pv62_rows, PREG_SET_ORDER );
 $pv62_versions = array_column( $pv62_rows, 1 );
 $pv62_last     = (string) end( $pv62_versions );
 $pv62_text     = implode( "\n", array_column( $pv62_rows, 2 ) );
@@ -8300,6 +8300,9 @@ check( 'DEC-D2-6: vcap_command_unavailable() has @since and @internal and API.md
 $decb_readme = $decb_doc( 'README.md' );
 check( 'DEC-D2-7: the README hook table names the journal_id context of vcap_store_credit_changed (7th) and vcap_gift_card_topped_up (5th), the ledger row of vcap_voucher_event (9th) and vcap_voucher_expiring (3 args) – as the code passes them', str_contains( $decb_readme, "Bestell-ID, Kontext-Array `[ 'journal_id' => int ]` (Journal-ID der Buchung; seit 1.3.0, Vertrag 1.7.0: mit 7 akzeptierten Argumenten registrieren)" ) && str_contains( $decb_readme, "Bestellposition, Kontext-Array `[ 'journal_id' => int ]` (Journal-ID der Aufladung; seit 1.3.0, Vertrag 1.7.0: mit 5 akzeptierten Argumenten registrieren)" ) && str_contains( $decb_readme, 'Benutzer-ID, Ledger-Eintrag (Array: `id`, `created_at` UTC' ) && str_contains( $decb_readme, '| `vcap_voucher_expiring` | 1.3.0 (Vertrag 1.9.0) |' )
 	&& str_contains( $vcap_source( 'VCAP\\StoreCredit', 'adjust' ), "Db::action( 'vcap_store_credit_changed', \$user_id, \$amount, \$fresh->balance, \$event, \$reason, \$order_id, array( 'journal_id' =>" ) && str_contains( (string) file_get_contents( dirname( __DIR__ ) . '/src/TopUp.php' ), "Db::action( 'vcap_gift_card_topped_up', \$card, \$amount, \$order, \$item, array( 'journal_id' =>" ) && str_contains( $vcap_source( 'VCAP\\VoucherRepository', 'log' ), "Db::action( 'vcap_voucher_event', \$voucher_id, \$event, \$amount, \$balance_after, Note::render( \$note ), \$order_id, \$source, (int) \$row['user_id'], \$entry )" ) && str_contains( (string) file_get_contents( dirname( __DIR__ ) . '/src/Delivery.php' ), "Db::action( 'vcap_voucher_expiring', \$voucher, \$days, \$expires )" ) );
+
+$decb_rows = array_values( array_filter( explode( "\n", $decb_doc( 'CONNECTORS.md' ) ), static fn( $l ) => (bool) preg_match( '/^\s*\| (Contract \| Plugin|\d+\.\d+\.\d+ \| \d+\.\d+\.\d+) \|/', $l ) ) );
+check( 'DEC-D2-8: every row of the contract version table in CONNECTORS.md is indented like its header (the table stays inside the list item)', count( $decb_rows ) >= 12 && array() === array_filter( $decb_rows, static fn( $l ) => ! str_starts_with( $l, '  | ' ) ), wp_json_encode( array_map( static fn( $l ) => substr( $l, 0, 20 ), $decb_rows ) ) );
 
 echo "\n$passed passed, $failed failed. Output: $out\n";
 exit( $failed ? 1 : 0 );
