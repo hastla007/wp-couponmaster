@@ -224,7 +224,7 @@ test.describe( 'new features of 1.2.0', () => {
 				buffer: Buffer.from( 'code,initial,balance\nE2E-IMPORT-DRY-0001,30,12.5\n' ),
 			} );
 			await Promise.all( [ page.waitForURL( /page=vcap-import-cards/ ), page.getByRole( 'button', { name: 'Upload' } ).click() ] );
-			await expect( page.getByText( /Dry run: 1 cards with .*12[.,]50.* would be imported/ ) ).toBeVisible();
+			await expect( page.getByText( /Dry run: 1 card with .*12[.,]50.* would be imported/ ) ).toBeVisible();
 			await expectNoPhpErrors( page );
 			expect( errors ).toEqual( [] );
 		} );
