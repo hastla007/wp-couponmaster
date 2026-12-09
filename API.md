@@ -369,7 +369,8 @@ the caller from workflow, workflow version, event id and step, R-8.4), `reason` 
   currency it was entered in (`vcap_command_<issue|redeem>_max_amount_currency`, read-only on the settings page,
   exported and imported with the amount; PV-P3-4): after a change of the shop currency, or an import from a shop in
   another currency, the amount is not used and amounts are refused until a new maximum is saved on the settings page
-  (a value set with `wp vcap settings set` keeps the recorded currency; set both options there). An amount stored
+  (DEC-D1-3: a new amount set with `wp vcap settings set`, or imported without its currency option, is stored with
+  the current shop currency, like on the settings page). An amount stored
   without a currency counts once in the current shop currency, which is then recorded. A count setting must be a whole
   number (also `5.0` or `1e1`); anything else is refused on the settings page and the stored value stays (PV-P2-4).
 - **Reading the limits** (since contract 1.6.0, SET-WC-15): `vcap_read_command_limits( string $currency = '' )`

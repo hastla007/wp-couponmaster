@@ -35,6 +35,8 @@ Voucher Captain verbucht jeden Wertfluss eines Gutscheins atomar: Zeile sperren 
 
 Kann bei einer bezahlten Bestellung nichts abgebucht werden (Saldo inzwischen verbraucht, Gutschein storniert), wird die Bestellung auf `on-hold` gesetzt und mit einer Notiz versehen – sie wird nie stillschweigend ausgeliefert.
 
+Dieses eigene Anhalten zur Prüfung (`Settlement::review_hold()`: Fehlbetrag, fehlender Wechselkurs, nicht gebuchte Aufladung) bucht nichts zurück und setzt keine Gutscheine der Bestellung aus – auch nicht bei „bezahlt → on-hold“ mit „Gutscheine bei Erstattung ungültig machen“ (DEC-D1-1). Ist `on-hold` als Rückbuchungsstatus gewählt (OD-8), gilt er nur für eine bezahlte Bestellung, die angehalten wird; eine unbezahlte Bestellung, die in `on-hold` auf ihre Zahlung wartet (`pending`/`checkout-draft`/`failed` → `on-hold`, Überweisung, Scheck), behält ihre Reservierung (DEC-D1-2).
+
 **Teilerstattungen** ändern keinen Saldo (Geld geht über die Zahlungsart zurück). Gutschrift als Guthaben nur ausdrücklich über „Als Guthaben erstatten“ (`refund_credit`).
 
 ## 3. Externe Einlösung (Einlöse-API, Connectoren)

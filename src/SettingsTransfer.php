@@ -556,7 +556,8 @@ final class SettingsTransfer {
 	}
 
 	/**
-	 * Stores checked values (only those that differ), recorded in the change log with $via.
+	 * Stores checked values (only those that differ), recorded in the change log with $via. DEC-D1-3: a changed
+	 * maximum amount of a command (CommandLimits) given without its currency key records the shop currency with it.
 	 *
 	 * @param array<string, mixed> $settings Checked values (parse() or validate()).
 	 * @param string               $via      SettingsLog::VIA_* of the change log.
@@ -565,14 +566,20 @@ final class SettingsTransfer {
 	public static function apply( array $settings, string $via ): array {
 		// SET-VC-34: a locked setting is never stored, whatever the caller checked before.
 		$changes = array_diff_key( self::diff( $settings ), array_flip( SettingsRegistry::locked_keys( array_keys( $settings ) ) ) );
+		$limits  = API\V1\CommandLimits::setting_options();
 		SettingsLog::with(
 			$via,
-			static function () use ( $changes ): void {
+			static function () use ( $changes, $settings, $limits ): void {
 				foreach ( $changes as $key => $change ) {
 					if ( Logger::VERBOSE_OPTION === $key ) {
 						$change['to'] = Logger::sanitize_verbose( $change['to'] );
 					}
 					update_option( $key, $change['to'] );
+					// DEC-D1-3: a command's maximum amount stored without its currency key counts in the shop currency.
+					$index = array_search( $key, $limits['amounts'], true );
+					if ( false !== $index && ! array_key_exists( $limits['currencies'][ $index ], $settings ) ) {
+						API\V1\CommandLimits::record_currency( $key, is_scalar( $change['to'] ) ? (string) $change['to'] : '' );
+					}
 				}
 			}
 		);

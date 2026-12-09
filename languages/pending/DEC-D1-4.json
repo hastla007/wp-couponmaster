@@ -1,0 +1,7 @@
+{
+ "Vouchers sold now would be delivered on %1$s, but they expire on %2$s and their grace period ends on %3$s: the recipient would get an expired voucher (it is then not sent; the order gets a note). Choose an earlier delivery or a longer validity.": {
+  "du": "Jetzt verkaufte Gutscheine würden am %1$s zugestellt, laufen aber am %2$s ab und ihre Kulanzfrist endet am %3$s: Der Empfänger bekäme einen abgelaufenen Gutschein (er wird dann nicht gesendet; die Bestellung erhält eine Notiz). Wähle eine frühere Zustellung oder eine längere Gültigkeit.",
+  "sie": "Jetzt verkaufte Gutscheine würden am %1$s zugestellt, laufen aber am %2$s ab und ihre Kulanzfrist endet am %3$s: Der Empfänger bekäme einen abgelaufenen Gutschein (er wird dann nicht gesendet; die Bestellung erhält eine Notiz). Wählen Sie eine frühere Zustellung oder eine längere Gültigkeit.",
+  "at": "Jetzt verkaufte Gutscheine würden am %1$s zugestellt, laufen aber am %2$s ab und ihre Kulanzfrist endet am %3$s: Der Empfänger bekäme einen abgelaufenen Gutschein (er wird dann nicht gesendet; die Bestellung erhält eine Notiz). Wählen Sie eine frühere Zustellung oder eine längere Gültigkeit."
+ }
+}

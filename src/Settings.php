@@ -964,7 +964,7 @@ final class Settings {
 					'type'    => 'multiselect',
 					'class'   => 'wc-enhanced-select',
 					'options' => Coupons\Settlement::restore_choices(),
-					'desc'    => __( 'Balances charged by an order are booked back (if "Restore balance on cancellation" is on) and reservations released when it reaches one of these statuses (default: Cancelled, Refunded, Failed). Any order status except the paid ones can be chosen; empty = the default.', 'voucher-captain' ) . $note,
+					'desc'    => __( 'Balances charged by an order are booked back (if "Restore balance on cancellation" is on) and reservations released when it reaches one of these statuses (default: Cancelled, Refunded, Failed). Any order status except the paid ones can be chosen; empty = the default.', 'voucher-captain' ) . ' ' . __( '"On hold" books back and releases only when a paid order is put on hold; an unpaid order waiting on hold for its payment (bank transfer, cheque) keeps its reservation.', 'voucher-captain' ) . $note,
 				)
 			),
 			array( 'type' => 'sectionend', 'id' => 'vcap_refund_rules' ),
