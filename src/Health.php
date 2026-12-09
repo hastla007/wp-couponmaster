@@ -26,7 +26,8 @@ final class Health {
 			wp_die( esc_html__( 'You are not allowed to do this.', 'voucher-captain' ), 403 );
 		}
 		Plugin::reset_rate_limits();
-		wp_safe_redirect( admin_url( 'site-health.php?vcap_rate_limits_reset=1' ) );
+		Admin\Flash::add( 'success', __( 'Voucher Captain: all rate limit counters have been reset.', 'voucher-captain' ) ); // DEC-D3-4: site-health.php shows admin_notices.
+		wp_safe_redirect( admin_url( 'site-health.php' ) );
 		exit;
 	}
 

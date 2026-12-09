@@ -74,7 +74,7 @@ final class Import {
 					<?php if ( $report['error'] ) : ?>
 						<p><?php echo esc_html( $report['error'] ); ?></p>
 					<?php else : ?>
-						<p><strong><?php echo esc_html( sprintf( /* translators: 1: imported, 2: batch */ __( '%1$d codes imported into batch "%2$s".', 'voucher-captain' ), $report['imported'], $report['batch'] ) ); ?></strong></p>
+						<p><strong><?php echo esc_html( sprintf( /* translators: 1: number of imported codes, 2: batch name */ _n( '%1$d code imported into batch "%2$s".', '%1$d codes imported into batch "%2$s".', (int) $report['imported'], 'voucher-captain' ), $report['imported'], $report['batch'] ) ); ?></strong></p>
 						<ul>
 							<li><?php echo esc_html( sprintf( /* translators: %d: count */ __( 'Duplicates within the file skipped: %d', 'voucher-captain' ), $report['dupes_file'] ) ); ?></li>
 							<li><?php echo esc_html( sprintf( /* translators: %d: count */ __( 'Already existing codes skipped: %d', 'voucher-captain' ), $report['dupes_existing'] ) ); ?></li>
@@ -178,7 +178,7 @@ final class Import {
 
 			<h2><?php esc_html_e( 'Batches', 'voucher-captain' ); ?></h2>
 			<table class="widefat striped">
-				<thead><tr><th><?php esc_html_e( 'Batch', 'voucher-captain' ); ?></th><th><?php esc_html_e( 'Total', 'voucher-captain' ); ?></th><th><?php esc_html_e( 'Free', 'voucher-captain' ); ?></th><th></th></tr></thead>
+				<thead><tr><th scope="col"><?php esc_html_e( 'Batch', 'voucher-captain' ); ?></th><th scope="col"><?php esc_html_e( 'Total', 'voucher-captain' ); ?></th><th scope="col"><?php esc_html_e( 'Free', 'voucher-captain' ); ?></th><th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'voucher-captain' ); ?></span></th></tr></thead>
 				<tbody>
 				<?php
 				$batches = $this->pool->batches();
@@ -538,7 +538,17 @@ final class Import {
 		if ( ! $this->can() ) {
 			wp_die( esc_html__( 'You are not allowed to do this.', 'voucher-captain' ), 403 );
 		}
-		$this->pool->delete_free( sanitize_text_field( wp_unslash( $_POST['batch'] ?? '' ) ) );
+		$batch   = sanitize_text_field( wp_unslash( $_POST['batch'] ?? '' ) );
+		$deleted = $this->pool->delete_free( $batch );
+		Flash::add(
+			'success',
+			sprintf(
+				/* translators: 1: number of deleted codes, 2: batch name */
+				_n( '%1$d unused code of batch "%2$s" deleted.', '%1$d unused codes of batch "%2$s" deleted.', $deleted, 'voucher-captain' ),
+				$deleted,
+				$batch
+			)
+		);
 		wp_safe_redirect( admin_url( 'admin.php?page=vcap-import' ) );
 		exit;
 	}

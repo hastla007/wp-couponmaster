@@ -1,0 +1,16 @@
+{
+	"%d character left|%d characters left": {
+		"du": [
+			"Noch %d Zeichen",
+			"Noch %d Zeichen"
+		],
+		"sie": [
+			"Noch %d Zeichen",
+			"Noch %d Zeichen"
+		],
+		"at": [
+			"Noch %d Zeichen",
+			"Noch %d Zeichen"
+		]
+	}
+}

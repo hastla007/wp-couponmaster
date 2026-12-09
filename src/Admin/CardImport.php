@@ -253,9 +253,9 @@ final class CardImport {
 						echo esc_html(
 							$report['dry']
 								/* translators: 1: number of cards, 2: total remaining value */
-								? sprintf( __( 'Dry run: %1$d cards with %2$s remaining value would be imported. Nothing was changed.', 'voucher-captain' ), (int) $report['imported'], html_entity_decode( wp_strip_all_tags( wc_price( (float) $report['value'] ) ) ) )
+								? sprintf( _n( 'Dry run: %1$d card with %2$s remaining value would be imported. Nothing was changed.', 'Dry run: %1$d cards with %2$s remaining value would be imported. Nothing was changed.', (int) $report['imported'], 'voucher-captain' ), (int) $report['imported'], html_entity_decode( wp_strip_all_tags( wc_price( (float) $report['value'] ) ) ) )
 								/* translators: 1: number of cards, 2: total remaining value */
-								: sprintf( __( '%1$d cards with %2$s remaining value imported.', 'voucher-captain' ), (int) $report['imported'], html_entity_decode( wp_strip_all_tags( wc_price( (float) $report['value'] ) ) ) )
+								: sprintf( _n( '%1$d card with %2$s remaining value imported.', '%1$d cards with %2$s remaining value imported.', (int) $report['imported'], 'voucher-captain' ), (int) $report['imported'], html_entity_decode( wp_strip_all_tags( wc_price( (float) $report['value'] ) ) ) )
 						);
 						?>
 						</strong></p>

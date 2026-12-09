@@ -416,9 +416,12 @@ final class Fields {
 				'previewUrl' => class_exists( '\\WC_AJAX' ) ? \WC_AJAX::get_endpoint( 'vcap_product_preview' ) : admin_url( 'admin-ajax.php' ),
 				// Only for logged-in customers (product pages of guests stay cacheable, see Preview::product_preview()).
 				'nonce'   => is_user_logged_in() ? wp_create_nonce( 'vcap_preview' ) : '',
+				// DEC-D3-9: both plural forms (for 1 and for any other count); frontend.js picks one by the count.
 				'i18n'    => array(
-					/* translators: %d: characters left */
-					'charsLeft' => __( '%d characters left', 'voucher-captain' ),
+					/* translators: %d: number of characters left */
+					'charsLeftOne' => _n( '%d character left', '%d characters left', 1, 'voucher-captain' ),
+					/* translators: %d: number of characters left */
+					'charsLeft'    => _n( '%d character left', '%d characters left', 2, 'voucher-captain' ),
 				),
 			)
 		);

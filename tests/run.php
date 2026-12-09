@@ -8345,6 +8345,54 @@ check(
 		&& str_contains( (string) file_get_contents( VCAP_PATH . 'src/Admin/VoucherAdmin.php' ), "\$reversible = \\VCAP\\Tickets::reversal_flag_matters( \$e, \$v ) && '' === \\VCAP\\Tickets::reversal_refusal(" ),
 	(string) wp_json_encode( array( array_values( $decc_reads ), $decc_reversible ) )
 );
+// DEC D
+$decd_src = static fn( string $file ): string => (string) file_get_contents( dirname( __DIR__ ) . '/' . $file );
+$decd_health = $decd_src( 'src/Health.php' );
+check( 'DEC-D3-4: "Reset rate limits" leaves a success Flash notice and no dead query parameter', str_contains( $decd_health, "Admin\\Flash::add( 'success', __( 'Voucher Captain: all rate limit counters have been reset.', 'voucher-captain' ) );" ) && str_contains( $decd_health, "wp_safe_redirect( admin_url( 'site-health.php' ) );" ) && ! str_contains( $decd_health, 'vcap_rate_limits_reset' ) );
+$decd_import = $decd_src( 'src/Admin/Import.php' );
+check( 'DEC-D3-5: deleting a batch shows how many unused codes were deleted (_n with the return value of delete_free())', str_contains( $decd_import, '$deleted = $this->pool->delete_free( $batch );' ) && str_contains( $decd_import, "_n( '%1\$d unused code of batch \"%2\$s\" deleted.', '%1\$d unused codes of batch \"%2\$s\" deleted.', \$deleted, 'voucher-captain' )" ) && (bool) preg_match( '/Flash::add\(\s*\'success\',\s*sprintf\(\s*\/\* translators: 1: number of deleted codes, 2: batch name \*\//', $decd_import ) );
+$decd_saved_opts = $GLOBALS['vcap_test_options'];
+$GLOBALS['vcap_test_options']['date_format'] = 'd.m.Y';
+check( 'DEC-D3-6: the report cut-off date is shown in the site date format (invalid values unchanged)', '01.12.2026' === VCAP\Admin\ReportsAdmin::display_date( '2026-12-01' ) && 'x' === VCAP\Admin\ReportsAdmin::display_date( 'x' ) && str_contains( $decd_src( 'src/Admin/ReportsAdmin.php' ), "\$o['open']['count'], self::display_date( \$to ) )" ) );
+$GLOBALS['vcap_test_options'] = $decd_saved_opts;
+$decd_requests = $decd_src( 'src/Admin/VoucherRequestsAdmin.php' );
+check( 'DEC-D3-7: the recipients table has a header row and the request list headers have scope="col"', str_contains( $decd_requests, '<table class="widefat striped"><thead><tr><th scope="col">\' . esc_html__( \'No.\', \'voucher-captain\' ) . \'</th><th scope="col">\' . esc_html__( \'Name\', \'voucher-captain\' ) . \'</th><th scope="col">\' . esc_html__( \'Email\', \'voucher-captain\' ) . \'</th></tr></thead><tbody>' ) && 0 === preg_match( '/<th>\'/', $decd_requests ) && 6 <= substr_count( $decd_requests, '<th scope="col">' ) );
+$decd_campaign = $decd_src( 'src/Admin/CampaignAdmin.php' );
+$decd_actions  = '<th scope="col"><span class="screen-reader-text"><?php esc_html_e( \'Actions\', \'voucher-captain\' ); ?></span></th></tr></thead>';
+check( 'DEC-D3-8: the action columns of the batch and campaign tables have a named header (no empty <th>)', str_contains( $decd_import, $decd_actions ) && str_contains( $decd_campaign, $decd_actions ) && ! str_contains( $decd_import, '<th></th>' ) && ! str_contains( $decd_campaign, '<th></th>' ) );
+$decd_fields = $decd_src( 'src/Fields.php' );
+$decd_js     = $decd_src( 'assets/js/frontend.js' );
+check( 'DEC-D3-9: the character counter gets both plural forms and frontend.js picks the singular for 1', str_contains( $decd_fields, "'charsLeftOne' => _n( '%d character left', '%d characters left', 1, 'voucher-captain' )," ) && str_contains( $decd_fields, "'charsLeft'    => _n( '%d character left', '%d characters left', 2, 'voucher-captain' )," ) && str_contains( $decd_js, "( 1 === left ? i18n.charsLeftOne : i18n.charsLeft )" ) && ! str_contains( $decd_fields, "__( '%d characters left'" ) );
+$decd_plurals = array(
+	'src/Admin/Import.php'       => array( "_n( '%1\$d code imported into batch \"%2\$s\".', '%1\$d codes imported into batch \"%2\$s\".'" ),
+	'src/Admin/CampaignAdmin.php' => array( "_n( '%1\$d code created in \"%2\$s\".', '%1\$d codes created in \"%2\$s\".'" ),
+	'src/Admin/CardImport.php'   => array( "_n( 'Dry run: %1\$d card with %2\$s remaining value would be imported. Nothing was changed.'", "_n( '%1\$d card with %2\$s remaining value imported.'" ),
+	'src/Admin/VoucherAdmin.php' => array( "_n( 'End of export: %d voucher', 'End of export: %d vouchers', \$written, 'voucher-captain' )" ),
+	'src/Admin/ReportsAdmin.php' => array( "'Compares the vouchers used in Pass Captain (ticket checkout and ticket vouchers) with the redemptions in Voucher Captain: state, amount and refunds. %d Pass Captain order checked; only differences are listed, nothing is changed.'," ),
+);
+$decd_missing = array();
+foreach ( $decd_plurals as $decd_file => $decd_needles ) {
+	foreach ( $decd_needles as $decd_needle ) {
+		if ( ! str_contains( $decd_src( $decd_file ), $decd_needle ) ) {
+			$decd_missing[] = $decd_file . ': ' . $decd_needle;
+		}
+	}
+}
+$decd_old = array( "__( '%1\$d codes imported", "__( '%1\$d codes created", "__( 'Dry run: %1\$d cards", "__( '%1\$d cards with", "__( 'End of export: %d vouchers'", "orders checked; only differences are listed, nothing is changed.', 'voucher-captain' )" );
+foreach ( array_keys( $decd_plurals ) as $decd_file ) {
+	foreach ( $decd_old as $decd_needle ) {
+		if ( str_contains( $decd_src( $decd_file ), $decd_needle ) ) {
+			$decd_missing[] = 'still __(): ' . $decd_file . ': ' . $decd_needle;
+		}
+	}
+}
+check( 'DEC-D3-10: the count messages of import, campaigns, card import, voucher export and reconciliation use _n()', array() === $decd_missing, implode( ' | ', $decd_missing ) );
+$decd_pending = array();
+foreach ( (array) glob( dirname( __DIR__ ) . '/languages/pending/DEC-D3-*.json' ) as $decd_json ) {
+	$decd_pending += (array) json_decode( (string) file_get_contents( (string) $decd_json ), true );
+}
+$decd_keys = array( 'Voucher Captain: all rate limit counters have been reset.', '%1$d unused code of batch "%2$s" deleted.|%1$d unused codes of batch "%2$s" deleted.', 'No.', '%d character left|%d characters left', 'End of export: %d voucher|End of export: %d vouchers' );
+check( 'DEC-D3-4…10: pending translations exist for the new strings (du, sie, at; two forms for plurals)', array() === array_diff( $decd_keys, array_keys( $decd_pending ) ) && array() === array_filter( $decd_pending, static fn( $t ) => ! is_array( $t ) || array( 'at', 'du', 'sie' ) !== array_values( array_intersect( array( 'at', 'du', 'sie' ), array_keys( $t ) ) ) ), wp_json_encode( array_diff( $decd_keys, array_keys( $decd_pending ) ) ) );
 
 echo "\n$passed passed, $failed failed. Output: $out\n";
 exit( $failed ? 1 : 0 );

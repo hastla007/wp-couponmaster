@@ -1390,7 +1390,7 @@ final class VoucherAdmin {
 		}
 		// Closing line: a file without it was cut off (timeout, memory) and is incomplete.
 		/* translators: %d: number of vouchers in the file */
-		\VCAP\Csv::write( $out, array( sprintf( __( 'End of export: %d vouchers', 'voucher-captain' ), $written ) ) );
+		\VCAP\Csv::write( $out, array( sprintf( _n( 'End of export: %d voucher', 'End of export: %d vouchers', $written, 'voucher-captain' ), $written ) ) );
 		fclose( $out ); // phpcs:ignore
 	}
 }
