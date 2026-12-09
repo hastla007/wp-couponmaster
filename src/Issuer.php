@@ -1847,6 +1847,11 @@ final class Issuer {
 		if ( ! $order instanceof \WC_Order || $order instanceof \WC_Order_Refund ) {
 			return;
 		}
+		if ( 'on-hold' === $to && Coupons\Settlement::is_review_hold( (int) $order->get_id() ) ) {
+			// DEC-D1-1: the plugin's own review hold (top-up not booked, shortfall, exchange rate) is no payment
+			// reversal: the vouchers just bought in the same order stay usable.
+			return;
+		}
 		$paid = self::paid_statuses();
 		if ( in_array( $from, $paid, true ) && in_array( $to, array( 'on-hold', 'failed' ), true ) ) {
 			/** Whether vouchers of an order are suspended when its payment is reversed or held (default: "void on refund"). */

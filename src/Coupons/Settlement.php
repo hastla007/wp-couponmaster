@@ -56,6 +56,18 @@ final class Settlement {
 		return isset( self::$review_holds[ $order_id ] );
 	}
 
+	/**
+	 * DEC-D1-2: "On hold" as a book-back status (OD-8) applies only to an order put on hold after it was paid (or
+	 * charged). An unpaid order waiting on hold for its payment (pending, checkout-draft or failed → on-hold: bank
+	 * transfer, cheque) keeps its reservations, so the reserved balance cannot be spent twice before the money arrives.
+	 *
+	 * @param string $from Previous order status (without "wc-").
+	 */
+	public static function held_after_payment( string $from ): bool {
+		$paid = function_exists( 'wc_get_is_paid_statuses' ) ? array_map( 'sanitize_key', (array) wc_get_is_paid_statuses() ) : array( 'processing', 'completed' );
+		return in_array( sanitize_key( $from ), array_merge( $paid, self::deduct_statuses() ), true );
+	}
+
 	/** Whether a stored balance of the order could not be charged and fulfilment waits for a review. */
 	public static function has_shortfall( \WC_Order $order ): bool {
 		return 'yes' === $order->get_meta( self::SHORTFALL_META );
@@ -240,7 +252,8 @@ final class Settlement {
 				self::review_hold( $order, __( 'Voucher balance shortfall requires manual review before fulfilment.', 'voucher-captain' ) );
 			}
 			unset( $this->settled[ $order->get_id() ] );
-		} elseif ( in_array( $to, $restore_statuses, true ) && ! ( 'on-hold' === $to && self::is_review_hold( (int) $order->get_id() ) ) ) {
+		} elseif ( in_array( $to, $restore_statuses, true ) && ! ( 'on-hold' === $to && self::is_review_hold( (int) $order->get_id() ) )
+			&& ( 'on-hold' !== $to || self::held_after_payment( (string) $from ) ) ) {
 			$this->reservations->release_order_reservations( $order );
 			if ( $this->settings->yes( 'vcap_restore_on_cancel' ) ) {
 				$this->book_back->restore_order( $order );

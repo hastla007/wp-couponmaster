@@ -99,6 +99,8 @@ final class CodeLookup {
 	private const PIN_SESSION = 'vcap_pin_ok';
 	/** bcrypt cost of PIN hashes: a few ms per PIN, so a batch of 500 cards imports in one request. */
 	private const PIN_COST = 7;
+	/** Codes whose PIN options one DELETE removes (delete_pin_hashes()). */
+	public const PIN_DELETE_CHUNK = 500;
 
 	/** @var array<string, string> PINs entered in this request, by code key */
 	private static array $presented = array();
@@ -135,6 +137,31 @@ final class CodeLookup {
 			update_option( self::PINS_OPTION, 'yes', true );
 		}
 		return update_option( $name, $hash, false ) || get_option( $name ) === $hash;
+	}
+
+	/**
+	 * DEC-D3-1: removes the PINs of many codes at once – one DELETE per PIN_DELETE_CHUNK codes instead of one
+	 * delete_option() per code (deleting a batch of tens of thousands of cards). Option names as store_pin_hash()
+	 * builds them; the PIN options are not autoloaded, so their own entries of the options cache are cleared.
+	 *
+	 * @param string[] $codes Codes whose PIN goes.
+	 * @return int Option rows deleted.
+	 */
+	public static function delete_pin_hashes( array $codes ): int {
+		global $wpdb;
+		$deleted = 0;
+		foreach ( array_chunk( array_values( array_unique( array_map( 'strval', $codes ) ) ), self::PIN_DELETE_CHUNK ) as $chunk ) {
+			$names = array();
+			foreach ( $chunk as $code ) {
+				$key = self::pin_code_key( $code );
+				unset( self::$checked[ $key ] );
+				$names[] = self::PIN_PREFIX . $key;
+			}
+			$in       = implode( ', ', array_fill( 0, count( $names ), '%s' ) );
+			$deleted += (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name IN ({$in})", $names ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in holds only placeholders.
+			wp_cache_delete_multiple( $names, 'options' );
+		}
+		return $deleted;
 	}
 
 	/** Whether a code is protected by a PIN. */

@@ -1084,7 +1084,7 @@ final class VoucherRepository {
 
 	/**
 	 * Writes a history entry. $note is free text or a coded note (Note::make(), translated when shown). The
-	 * source of the change (Source::current(): admin, cron, rest, scanner, checkout, cli, web) is stored with it.
+	 * source of the change (Source::current(): admin, cron, rest, scanner, checkout, cli, web, workflow) is stored with it.
 	 */
 	public function log( int $voucher_id, string $event, ?float $amount = null, ?float $balance_after = null, string $note = '', int $order_id = 0 ): bool {
 		global $wpdb;

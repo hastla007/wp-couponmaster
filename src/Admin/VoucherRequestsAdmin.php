@@ -76,7 +76,7 @@ final class VoucherRequestsAdmin {
 		// SEC3: open requests can be rejected together (e.g. after a flood of spam entries).
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="vcap_request_bulk_reject" />';
 		wp_nonce_field( 'vcap_request_bulk_reject' );
-		echo '<table class="widefat striped"><thead><tr><td class="check-column"><span class="screen-reader-text">' . esc_html__( 'Select', 'voucher-captain' ) . '</span></td><th>' . esc_html__( 'Received', 'voucher-captain' ) . '</th><th>' . esc_html__( 'Type', 'voucher-captain' ) . '</th><th>' . esc_html__( 'Contact', 'voucher-captain' ) . '</th><th>' . esc_html__( 'Vouchers', 'voucher-captain' ) . '</th><th>' . esc_html__( 'Status', 'voucher-captain' ) . '</th></tr></thead><tbody>';
+		echo '<table class="widefat striped"><thead><tr><td class="check-column"><span class="screen-reader-text">' . esc_html__( 'Select', 'voucher-captain' ) . '</span></td><th scope="col">' . esc_html__( 'Received', 'voucher-captain' ) . '</th><th scope="col">' . esc_html__( 'Type', 'voucher-captain' ) . '</th><th scope="col">' . esc_html__( 'Contact', 'voucher-captain' ) . '</th><th scope="col">' . esc_html__( 'Vouchers', 'voucher-captain' ) . '</th><th scope="col">' . esc_html__( 'Status', 'voucher-captain' ) . '</th></tr></thead><tbody>';
 		foreach ( $rows as $r ) {
 			$url     = add_query_arg( array( 'page' => self::SLUG, 'request' => (int) $r['id'] ), admin_url( 'admin.php' ) );
 			$contact = (array) $r['contact'];
@@ -126,7 +126,7 @@ final class VoucherRequestsAdmin {
 		}
 		echo '</table>';
 		if ( $r['recipients'] ) {
-			echo '<h2>' . esc_html__( 'Recipients', 'voucher-captain' ) . '</h2><table class="widefat striped"><tbody>';
+			echo '<h2>' . esc_html__( 'Recipients', 'voucher-captain' ) . '</h2><table class="widefat striped"><thead><tr><th scope="col">' . esc_html__( 'No.', 'voucher-captain' ) . '</th><th scope="col">' . esc_html__( 'Name', 'voucher-captain' ) . '</th><th scope="col">' . esc_html__( 'Email', 'voucher-captain' ) . '</th></tr></thead><tbody>';
 			foreach ( (array) $r['recipients'] as $i => $rec ) {
 				echo '<tr><td>' . esc_html( (string) ( $i + 1 ) ) . '</td><td>' . esc_html( (string) $rec['name'] ) . '</td><td>' . esc_html( (string) $rec['email'] ) . '</td></tr>';
 			}

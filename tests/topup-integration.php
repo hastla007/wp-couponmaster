@@ -304,6 +304,30 @@ vcap()->issuer->issue_for_order( $held_order, true );
 vcap_topup_assert( 20.0 === vcap_topup_balance( $void_card ), 'a held top-up line is not retried silently' );
 VCAP\Attention::resolve( $held_order->get_id(), 'topup:' . $held_line );
 
+// DEC-D1-1: a failed top-up keeps a new card of the same order active (the plugin's own review hold is no reversal).
+update_option( 'vcap_void_on_refund', 'yes' );
+$d11_void = vcap_topup_card( 20 );
+vcap()->issuer->void( $d11_void, 'test' );
+$d11_order = wc_create_order();
+$d11_order->add_product( $card_product, 1 );
+$d11_line = $d11_order->add_product( $topup_product, 1, array( 'subtotal' => 30, 'total' => 30 ) );
+$d11_item = $d11_order->get_item( $d11_line );
+$d11_item->add_meta_data( TopUp::ITEM_META, $d11_void->code, true );
+$d11_item->save();
+$d11_order->set_billing_email( 'topup-bought@example.com' );
+$d11_order->calculate_totals( false );
+$d11_order->set_status( 'processing' );
+$d11_order->save();
+vcap()->issuer->issue_for_order( wc_get_order( $d11_order->get_id() ), true );
+$d11_cards = array_values( array_filter( vcap()->vouchers->for_order( $d11_order->get_id() ), static fn( $v ) => (int) $v->id !== (int) $d11_void->id ) );
+vcap_topup_assert(
+	wc_get_order( $d11_order->get_id() )->has_status( 'on-hold' ) && 'yes' === wc_get_order_item_meta( $d11_line, TopUp::HELD_META, true )
+		&& 1 === count( $d11_cards ) && VCAP\Voucher::STATUS_ACTIVE === vcap()->vouchers->get( $d11_cards[0]->id )->status,
+	'DEC-D1-1: a failed top-up puts the order on hold, but the new gift card bought in the same order stays active',
+	array_map( static fn( $v ) => $v->status, $d11_cards )
+);
+VCAP\Attention::resolve( $d11_order->get_id(), 'topup:' . $d11_line );
+
 /* ---- AP-Q1-3: the card is reissued (new code) after the top-up ---------------------------------------- */
 
 $q13_reissue = new VCAP\Reissue( vcap()->settings, vcap()->vouchers, vcap()->coupons );

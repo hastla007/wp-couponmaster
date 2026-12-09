@@ -367,7 +367,8 @@ final class VoucherAdmin {
 					foreach ( $this->repo->events_page( $v->id, self::HISTORY_PER_PAGE, $h_page ) as $e ) :
 						$user = $e['user_id'] ? get_userdata( (int) $e['user_id'] ) : null;
 						// A redemption without an order (counter, admin deduction) can be cancelled with a reason.
-						$reversible = '' === \VCAP\Tickets::reversal_refusal( $e, $v, get_current_user_id(), true, time(), \VCAP\Tickets::is_reversed( (int) $e['id'] ) );
+						// DEC-D3-3: the reversal flag (an option read) only for such rows, not for every history row.
+						$reversible = \VCAP\Tickets::reversal_flag_matters( $e, $v ) && '' === \VCAP\Tickets::reversal_refusal( $e, $v, get_current_user_id(), true, time(), \VCAP\Tickets::is_reversed( (int) $e['id'] ) );
 						?>
 						<tr>
 							<td><?php echo esc_html( \VCAP\LocalDate::from_utc( $e['created_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></td>
@@ -1389,7 +1390,7 @@ final class VoucherAdmin {
 		}
 		// Closing line: a file without it was cut off (timeout, memory) and is incomplete.
 		/* translators: %d: number of vouchers in the file */
-		\VCAP\Csv::write( $out, array( sprintf( __( 'End of export: %d vouchers', 'voucher-captain' ), $written ) ) );
+		\VCAP\Csv::write( $out, array( sprintf( _n( 'End of export: %d voucher', 'End of export: %d vouchers', $written, 'voucher-captain' ), $written ) ) );
 		fclose( $out ); // phpcs:ignore
 	}
 }

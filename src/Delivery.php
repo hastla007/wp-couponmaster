@@ -269,9 +269,11 @@ final class Delivery {
 
 	/**
 	 * Delivery after expiry for products with a delivery delay or a fixed delivery date: the local delivery date,
-	 * the expiry date ("Y-m-d" both) of a voucher bought at $from, or null when the delivery is in time.
+	 * the printed expiry date and the day the voucher counts as expired ("Y-m-d" all) of a voucher bought at $from,
+	 * or null when the delivery is in time. DEC-D1-4: follows the expiry behaviour like deliver() – with a grace
+	 * period the end of the grace period counts ("ends"), with "never" a voucher is never delivered too late.
 	 *
-	 * @return array{delivery:string, expiry:string}|null
+	 * @return array{delivery:string, expiry:string, ends:string}|null
 	 */
 	public static function delivery_after_expiry( array $config, ?int $from = null ): ?array {
 		$from = $from ?? time();
@@ -288,12 +290,14 @@ final class Delivery {
 				$ts = null;
 		}
 		$expiry = $ts ? ProductConfig::expiry_for( $config, $from ) : null;
-		if ( ! $expiry || $ts <= (int) strtotime( $expiry . ' UTC' ) ) {
+		$ends   = $expiry ? ExpiryPolicy::ends_at( $expiry ) : null;
+		if ( null === $ends || $ts <= $ends ) {
 			return null;
 		}
 		return array(
 			'delivery' => wp_date( 'Y-m-d', (int) $ts, $tz ),
 			'expiry'   => wp_date( 'Y-m-d', (int) strtotime( $expiry . ' UTC' ), $tz ),
+			'ends'     => wp_date( 'Y-m-d', $ends, $tz ),
 		);
 	}
 

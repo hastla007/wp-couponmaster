@@ -99,6 +99,11 @@ if ( ! function_exists( 'vcap_command_unavailable' ) ) {
 	/**
 	 * Reply of a command when the plugin has not booted (vcap()->commands missing).
 	 *
+	 * Internal helper of the vcap_command_*() wrappers, not part of the contract: do not call it (DEC-D2-6). Its reply
+	 * reaches callers only as the `failed`/`unavailable` reply of a command.
+	 *
+	 * @since 1.3.0 (contract 1.3.0)
+	 * @internal
 	 * @param string $command Command.
 	 * @return array<string, mixed>
 	 */

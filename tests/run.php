@@ -1774,7 +1774,7 @@ $GLOBALS['wpdb']->answers = array(
 	},
 	'/^SHOW INDEX FROM wp_vcap_events$/' => array( 'PRIMARY', 'voucher_ledger', 'voucher_order', 'actor_email_hash', 'event' ),
 	'/^SHOW INDEX FROM/'            => static function ( $q ) {
-		return array( 'PRIMARY', 'code', 'token', 'order_item_slot', 'order_id', 'coupon_id', 'status_expires', 'status_updated', 'expires_at', 'delivery_due', 'product_id', 'recipient_email', 'buyer_email', 'user_type', 'voucher_number', 'batch_free', 'batch_used', 'redemption_key', 'voucher_id', 'user_id', 'state_expires', 'campaign_customer', 'order_campaign', 'kind_created', 'claimed_at' );
+		return array( 'PRIMARY', 'code', 'token', 'order_item_slot', 'order_id', 'coupon_id', 'status_expires', 'status_updated', 'expires_at', 'delivery_due', 'product_id', 'recipient_email', 'buyer_email', 'user_type', 'voucher_number', 'created_at', 'batch_free', 'batch_used', 'redemption_key', 'voucher_id', 'user_id', 'state_expires', 'campaign_customer', 'order_campaign', 'kind_created', 'claimed_at' );
 	},
 	'/information_schema/'          => 'InnoDB',
 );
@@ -5675,7 +5675,7 @@ $GLOBALS['vcap_test_options'] = $pv61_saved;
 $pv62_main = (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' );
 $pv62_conn = (string) file_get_contents( VCAP_PATH . 'CONNECTORS.md' );
 preg_match( "/define\( 'VCAP_CONTRACT_VERSION', '(\d+\.\d+\.\d+)' \);/", $pv62_main, $pv62_const );
-preg_match_all( '/^\| (1\.\d+\.\d+) \| \d+\.\d+\.\d+ \| (.*) \|$/m', $pv62_conn, $pv62_rows, PREG_SET_ORDER );
+preg_match_all( '/^ *\| (1\.\d+\.\d+) \| \d+\.\d+\.\d+ \| (.*) \|$/m', $pv62_conn, $pv62_rows, PREG_SET_ORDER );
 $pv62_versions = array_column( $pv62_rows, 1 );
 $pv62_last     = (string) end( $pv62_versions );
 $pv62_text     = implode( "\n", array_column( $pv62_rows, 2 ) );
@@ -7981,7 +7981,7 @@ check(
 	'SET-VC-13: storage – column voucher_number (varchar 64, indexed) of schema 1.9.0; Voucher::to_row() never writes it (a save cannot clear a number, works before the column exists), from_row() reads it; Issuer gives the number in create_voucher() after the coupon and in issue_standalone() (imports, admin issues)',
 	! array_key_exists( 'voucher_number', $vn_row ) && '2026-00007' === $vn_back->voucher_number
 		&& '1.9.0' === VCAP\Install::VOUCHER_NUMBER_VERSION && str_contains( $vn_install, "voucher_number varchar(64) NOT NULL DEFAULT ''" ) && str_contains( $vn_install, 'KEY voucher_number (voucher_number)' )
-		&& str_contains( (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' ), "define( 'VCAP_DB_VERSION', '1.9.0' )" )
+		&& preg_match( "/define\\( 'VCAP_DB_VERSION', '([0-9.]+)' \\)/", (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' ), $vn_dbv ) && version_compare( $vn_dbv[1], '1.9.0', '>=' )
 		&& 2 === substr_count( $vn_issuer, 'VoucherNumber::assign( $voucher );' )
 		&& strpos( $vn_issuer, 'VoucherNumber::assign( $voucher );' ) > strpos( $vn_issuer, '$this->coupons->set_coupon_enabled( $voucher, false );' )
 		&& strpos( (string) file_get_contents( VCAP_PATH . 'src/Admin/CardImport.php' ), 'issue_standalone( $args )' ) > 0
@@ -8229,6 +8229,365 @@ $GLOBALS['wpdb']              = $vc13_saved_wpdb;
 $GLOBALS['vcap_test_filters'] = $vc13_saved_filters;
 $GLOBALS['vcap_test_options'] = $vc13_saved_opts;
 VCAP\Db::reset();
+
+// DEC C
+// DEC-D3-1: deleting the free codes of a batch removes their PINs in batches of 500, after the pool rows.
+if ( ! function_exists( 'wp_cache_delete_multiple' ) ) {
+	function wp_cache_delete_multiple( array $keys, $group = '' ) {
+		$GLOBALS['vcap_test_cache_deleted'][] = array( $group, $keys );
+		return array_fill_keys( $keys, true );
+	}
+}
+$decc_saved_wpdb = $GLOBALS['wpdb'] ?? null;
+$decc_saved_opts = $GLOBALS['vcap_test_options'] ?? array();
+$GLOBALS['vcap_test_cache_deleted'] = array();
+$decc_codes = array();
+for ( $decc_i = 0; $decc_i < 1203; $decc_i++ ) {
+	$decc_codes[] = sprintf( 'Card-%04d', $decc_i );
+}
+$GLOBALS['vcap_test_options'] = array( VCAP\CodeLookup::PINS_OPTION => 'yes' );
+VCAP\CodeLookup::store_pin_hash( 'Card-0001', 'h1' );
+VCAP\CodeLookup::store_pin_hash( 'Card-0005', 'h5' );
+$decc_names = array_values( array_filter( array_keys( $GLOBALS['vcap_test_options'] ), static fn( $k ) => str_starts_with( (string) $k, VCAP\CodeLookup::PIN_PREFIX ) ) );
+$GLOBALS['wpdb']          = new VCAP_Test_Wpdb();
+$GLOBALS['wpdb']->answers = array(
+	"/^SELECT code FROM wp_vcap_code_pool WHERE batch = 'B1' AND used_at IS NULL/" => $decc_codes,
+	'/^DELETE FROM wp_vcap_code_pool /'                                            => 1202,
+	// Card-0005 was claimed between the select and the delete: it stays in the pool.
+	'/^SELECT code FROM wp_vcap_code_pool WHERE code IN /'                         => static fn( $q ) => str_contains( $q, "'Card-0005'" ) ? array( 'Card-0005' ) : array(),
+	'/^DELETE FROM wp_options WHERE option_name IN /'                              => static fn( $q ) => substr_count( $q, "'vcap_pin_" ),
+);
+$decc_deleted = ( new VCAP\CodePool() )->delete_free( 'B1' );
+$decc_log     = $GLOBALS['wpdb']->log;
+$decc_kinds   = array_map( static fn( $q ) => preg_match( '/^DELETE FROM wp_options/', $q ) ? 'opt' : ( preg_match( '/^DELETE FROM wp_vcap_code_pool/', $q ) ? 'pool' : ( str_contains( $q, 'code IN' ) ? 'kept' : 'select' ) ), $decc_log );
+$decc_optq    = array_values( preg_grep( '/^DELETE FROM wp_options/', $decc_log ) );
+$decc_all     = implode( "\n", $decc_optq );
+check(
+	'DEC-D3-1: delete_free() selects the free codes, deletes the pool rows first, then the PINs in batches of 500 (one option_name IN (…) DELETE each)',
+	1202 === $decc_deleted && array( 'select', 'pool', 'kept', 'opt', 'kept', 'opt', 'kept', 'opt' ) === $decc_kinds
+		&& 3 === count( $decc_optq ) && 499 === substr_count( $decc_optq[0], "'vcap_pin_" ) && 500 === substr_count( $decc_optq[1], "'vcap_pin_" ) && 203 === substr_count( $decc_optq[2], "'vcap_pin_" ),
+	(string) wp_json_encode( $decc_kinds )
+);
+check(
+	'DEC-D3-1: the option names are those of store_pin_hash(); a code claimed meanwhile keeps its PIN; the options cache of the deleted names is cleared',
+	2 === count( $decc_names ) && str_contains( $decc_all, "'" . $decc_names[0] . "'" ) && ! str_contains( $decc_all, "'" . $decc_names[1] . "'" )
+		&& 3 === count( $GLOBALS['vcap_test_cache_deleted'] ) && 'options' === $GLOBALS['vcap_test_cache_deleted'][0][0] && in_array( $decc_names[0], $GLOBALS['vcap_test_cache_deleted'][0][1], true )
+		&& 1202 === array_sum( array_map( static fn( $c ) => count( $c[1] ), $GLOBALS['vcap_test_cache_deleted'] ) ),
+	(string) wp_json_encode( $decc_names )
+);
+// A failed pool DELETE leaves every code in the pool: no PIN goes.
+$GLOBALS['wpdb']->log     = array();
+$GLOBALS['wpdb']->answers = array(
+	"/^SELECT code FROM wp_vcap_code_pool WHERE batch = 'B1' AND used_at IS NULL/" => array( 'Card-0001', 'Card-0002' ),
+	'/^DELETE FROM wp_vcap_code_pool /'                                            => false,
+	'/^SELECT code FROM wp_vcap_code_pool WHERE code IN /'                         => array( 'Card-0001', 'Card-0002' ),
+);
+$decc_failed   = ( new VCAP\CodePool() )->delete_free( 'B1' );
+$decc_fail_opt = preg_grep( '/^DELETE FROM wp_options/', $GLOBALS['wpdb']->log );
+$GLOBALS['wpdb']->log         = array();
+$GLOBALS['vcap_test_options'] = array();
+( new VCAP\CodePool() )->delete_free( 'B1' );
+check(
+	'DEC-D3-1: a failed pool delete removes no PIN (codes stay with their PINs); without PINs in use only the pool rows are deleted',
+	0 === $decc_failed && array() === $decc_fail_opt && 1 === count( $GLOBALS['wpdb']->log ) && str_starts_with( (string) $GLOBALS['wpdb']->log[0], 'DELETE FROM wp_vcap_code_pool ' ),
+	(string) wp_json_encode( $GLOBALS['wpdb']->log )
+);
+
+// DEC-D3-2: the voucher index created_at, added to existing sites by the schema step of 1.10.0.
+$decc_schema = ( new ReflectionMethod( VCAP\Install::class, 'schema' ) )->invoke( null );
+preg_match_all( '/(UNIQUE )?KEY ([a-z_]+) \(/', (string) $decc_schema['vouchers'], $decc_keys );
+preg_match( "/define\\( 'VCAP_DB_VERSION', '([0-9.]+)' \\)/", (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' ), $decc_db );
+check(
+	'DEC-D3-2: the voucher schema has KEY created_at (created_at), verify_schema() checks it and VCAP_DB_VERSION is above 1.9.0 so existing sites run the schema step (dbDelta adds it)',
+	str_contains( (string) $decc_schema['vouchers'], 'KEY created_at (created_at)' ) && in_array( 'created_at', $decc_keys[2], true )
+		&& isset( $decc_db[1] ) && version_compare( $decc_db[1], '1.10.0', '>=' ) && version_compare( VCAP\Install::VOUCHER_NUMBER_VERSION, $decc_db[1], '<' ),
+	$decc_db[1] ?? ''
+);
+$GLOBALS['wpdb']              = $decc_saved_wpdb;
+$GLOBALS['vcap_test_options'] = $decc_saved_opts;
+VCAP\CodeLookup::forget_pins();
+
+// DEC-D3-3: the history reads the reversal flag only for redemptions without an order.
+$decc_card             = new Voucher();
+$decc_card->id         = 7;
+$decc_card->usage_mode = 'balance';
+$decc_card->status     = Voucher::STATUS_ACTIVE;
+$decc_rows             = array();
+for ( $decc_i = 1; $decc_i <= 50; $decc_i++ ) {
+	// Every 10th row a counter redemption, every other 5th a shop order redemption, the rest other events.
+	$decc_rows[] = $ev( 9000 + $decc_i, 0 === $decc_i % 5 ? 'redeemed' : 'adjusted', 10.0, 0 === $decc_i % 10 ? 0 : 77, 3 );
+}
+$decc_rows[]              = $ev( 9100, 'redeemed', 10.0, 0, 3, '2026-01-01 10:00:00', 0.0 );
+$decc_other               = $ev( 9101, 'redeemed', 10.0, 0, 3 );
+$decc_other['voucher_id'] = 8;
+$decc_rows[]              = $decc_other;
+$GLOBALS['vcap_test_options']['vcap_reversal_9020'] = 'done';
+$decc_equal      = true;
+$decc_reversible = array();
+foreach ( $decc_rows as $decc_e ) {
+	foreach ( array( false, true ) as $decc_flag ) {
+		$decc_full  = '' === Tickets::reversal_refusal( $decc_e, $decc_card, 3, true, $now, $decc_flag );
+		$decc_lazy  = Tickets::reversal_flag_matters( $decc_e, $decc_card ) && '' === Tickets::reversal_refusal( $decc_e, $decc_card, 3, true, $now, $decc_flag );
+		$decc_equal = $decc_equal && $decc_full === $decc_lazy;
+	}
+}
+$GLOBALS['vcap_test_option_reads'] = array();
+foreach ( $decc_rows as $decc_e ) {
+	if ( Tickets::reversal_flag_matters( $decc_e, $decc_card ) && '' === Tickets::reversal_refusal( $decc_e, $decc_card, 3, true, $now, Tickets::is_reversed( (int) $decc_e['id'] ) ) ) {
+		$decc_reversible[] = (int) $decc_e['id'];
+	}
+}
+$decc_reads = array_filter( array_keys( $GLOBALS['vcap_test_option_reads'] ), static fn( $k ) => str_starts_with( (string) $k, 'vcap_reversal_' ) );
+unset( $GLOBALS['vcap_test_options']['vcap_reversal_9020'] );
+check(
+	'DEC-D3-3: reversal_flag_matters() follows the guard order of reversal_refusal() (same result for every row and flag); 50 history rows read the flag only for the 5 redemptions without an order',
+	$decc_equal && 5 === count( $decc_reads ) && array( 9010, 9030, 9040, 9050 ) === $decc_reversible
+		&& str_contains( (string) file_get_contents( VCAP_PATH . 'src/Admin/VoucherAdmin.php' ), "\$reversible = \\VCAP\\Tickets::reversal_flag_matters( \$e, \$v ) && '' === \\VCAP\\Tickets::reversal_refusal(" ),
+	(string) wp_json_encode( array( array_values( $decc_reads ), $decc_reversible ) )
+);
+// DEC D
+$decd_src = static fn( string $file ): string => (string) file_get_contents( dirname( __DIR__ ) . '/' . $file );
+$decd_health = $decd_src( 'src/Health.php' );
+check( 'DEC-D3-4: "Reset rate limits" leaves a success Flash notice and no dead query parameter', str_contains( $decd_health, "Admin\\Flash::add( 'success', __( 'Voucher Captain: all rate limit counters have been reset.', 'voucher-captain' ) );" ) && str_contains( $decd_health, "wp_safe_redirect( admin_url( 'site-health.php' ) );" ) && ! str_contains( $decd_health, 'vcap_rate_limits_reset' ) );
+$decd_import = $decd_src( 'src/Admin/Import.php' );
+check( 'DEC-D3-5: deleting a batch shows how many unused codes were deleted (_n with the return value of delete_free())', str_contains( $decd_import, '$deleted = $this->pool->delete_free( $batch );' ) && str_contains( $decd_import, "_n( '%1\$d unused code of batch \"%2\$s\" deleted.', '%1\$d unused codes of batch \"%2\$s\" deleted.', \$deleted, 'voucher-captain' )" ) && (bool) preg_match( '/Flash::add\(\s*\'success\',\s*sprintf\(\s*\/\* translators: 1: number of deleted codes, 2: batch name \*\//', $decd_import ) );
+$decd_saved_opts = $GLOBALS['vcap_test_options'];
+$GLOBALS['vcap_test_options']['date_format'] = 'd.m.Y';
+check( 'DEC-D3-6: the report cut-off date is shown in the site date format (invalid values unchanged)', '01.12.2026' === VCAP\Admin\ReportsAdmin::display_date( '2026-12-01' ) && 'x' === VCAP\Admin\ReportsAdmin::display_date( 'x' ) && str_contains( $decd_src( 'src/Admin/ReportsAdmin.php' ), "\$o['open']['count'], self::display_date( \$to ) )" ) );
+$GLOBALS['vcap_test_options'] = $decd_saved_opts;
+$decd_requests = $decd_src( 'src/Admin/VoucherRequestsAdmin.php' );
+check( 'DEC-D3-7: the recipients table has a header row and the request list headers have scope="col"', str_contains( $decd_requests, '<table class="widefat striped"><thead><tr><th scope="col">\' . esc_html__( \'No.\', \'voucher-captain\' ) . \'</th><th scope="col">\' . esc_html__( \'Name\', \'voucher-captain\' ) . \'</th><th scope="col">\' . esc_html__( \'Email\', \'voucher-captain\' ) . \'</th></tr></thead><tbody>' ) && 0 === preg_match( '/<th>\'/', $decd_requests ) && 6 <= substr_count( $decd_requests, '<th scope="col">' ) );
+$decd_campaign = $decd_src( 'src/Admin/CampaignAdmin.php' );
+$decd_actions  = '<th scope="col"><span class="screen-reader-text"><?php esc_html_e( \'Actions\', \'voucher-captain\' ); ?></span></th></tr></thead>';
+check( 'DEC-D3-8: the action columns of the batch and campaign tables have a named header (no empty <th>)', str_contains( $decd_import, $decd_actions ) && str_contains( $decd_campaign, $decd_actions ) && ! str_contains( $decd_import, '<th></th>' ) && ! str_contains( $decd_campaign, '<th></th>' ) );
+$decd_fields = $decd_src( 'src/Fields.php' );
+$decd_js     = $decd_src( 'assets/js/frontend.js' );
+check( 'DEC-D3-9: the character counter gets both plural forms and frontend.js picks the singular for 1', str_contains( $decd_fields, "'charsLeftOne' => _n( '%d character left', '%d characters left', 1, 'voucher-captain' )," ) && str_contains( $decd_fields, "'charsLeft'    => _n( '%d character left', '%d characters left', 2, 'voucher-captain' )," ) && str_contains( $decd_js, "( 1 === left ? i18n.charsLeftOne : i18n.charsLeft )" ) && ! str_contains( $decd_fields, "__( '%d characters left'" ) );
+$decd_plurals = array(
+	'src/Admin/Import.php'       => array( "_n( '%1\$d code imported into batch \"%2\$s\".', '%1\$d codes imported into batch \"%2\$s\".'" ),
+	'src/Admin/CampaignAdmin.php' => array( "_n( '%1\$d code created in \"%2\$s\".', '%1\$d codes created in \"%2\$s\".'" ),
+	'src/Admin/CardImport.php'   => array( "_n( 'Dry run: %1\$d card with %2\$s remaining value would be imported. Nothing was changed.'", "_n( '%1\$d card with %2\$s remaining value imported.'" ),
+	'src/Admin/VoucherAdmin.php' => array( "_n( 'End of export: %d voucher', 'End of export: %d vouchers', \$written, 'voucher-captain' )" ),
+	'src/Admin/ReportsAdmin.php' => array( "'Compares the vouchers used in Pass Captain (ticket checkout and ticket vouchers) with the redemptions in Voucher Captain: state, amount and refunds. %d Pass Captain order checked; only differences are listed, nothing is changed.'," ),
+);
+$decd_missing = array();
+foreach ( $decd_plurals as $decd_file => $decd_needles ) {
+	foreach ( $decd_needles as $decd_needle ) {
+		if ( ! str_contains( $decd_src( $decd_file ), $decd_needle ) ) {
+			$decd_missing[] = $decd_file . ': ' . $decd_needle;
+		}
+	}
+}
+$decd_old = array( "__( '%1\$d codes imported", "__( '%1\$d codes created", "__( 'Dry run: %1\$d cards", "__( '%1\$d cards with", "__( 'End of export: %d vouchers'", "orders checked; only differences are listed, nothing is changed.', 'voucher-captain' )" );
+foreach ( array_keys( $decd_plurals ) as $decd_file ) {
+	foreach ( $decd_old as $decd_needle ) {
+		if ( str_contains( $decd_src( $decd_file ), $decd_needle ) ) {
+			$decd_missing[] = 'still __(): ' . $decd_file . ': ' . $decd_needle;
+		}
+	}
+}
+check( 'DEC-D3-10: the count messages of import, campaigns, card import, voucher export and reconciliation use _n()', array() === $decd_missing, implode( ' | ', $decd_missing ) );
+// The pending files are merged into the .po files and removed; check the translations there.
+$decd_keys = array( 'Voucher Captain: all rate limit counters have been reset.', '%1$d unused code of batch "%2$s" deleted.', 'No.', '%d character left', 'End of export: %d voucher' );
+$decd_untranslated = array();
+foreach ( array( 'de_DE', 'de_DE_formal', 'de_AT' ) as $decd_locale ) {
+	$decd_po = (string) file_get_contents( dirname( __DIR__ ) . '/languages/voucher-captain-' . $decd_locale . '.po' );
+	foreach ( $decd_keys as $decd_key ) {
+		$decd_quoted = 'msgid "' . addcslashes( $decd_key, '"\\' ) . '"';
+		$decd_at     = strpos( $decd_po, "\n" . $decd_quoted . "\n" );
+		if ( false === $decd_at || ! preg_match( '/\G\n(?:msgid_plural "[^\n]*"\n)?msgstr(?:\[0\])? "(?!")/', $decd_po, $decd_m, 0, $decd_at + 1 + strlen( $decd_quoted ) ) ) {
+			$decd_untranslated[] = $decd_locale . ': ' . $decd_key;
+		}
+	}
+}
+check( 'DEC-D3-4…10: the new strings are translated in de_DE, de_DE_formal and de_AT', array() === $decd_untranslated, implode( ' | ', $decd_untranslated ) );
+// DEC A
+// Flow and money findings of the review round 01.12.2026 (DEC-D1-1 … DEC-D1-4).
+echo "DEC A flow and money\n";
+$deca_saved_opts    = $GLOBALS['vcap_test_options'];
+$deca_saved_filters = $GLOBALS['vcap_test_filters'];
+// DEC-D1-1: the plugin's own review hold (top-up not booked, shortfall, exchange rate) suspends no voucher of the order.
+$GLOBALS['vcap_test_options']['vcap_void_on_refund'] = 'yes';
+$d11_issuer = ( new ReflectionClass( VCAP\Issuer::class ) )->newInstanceWithoutConstructor();
+( new ReflectionProperty( VCAP\Issuer::class, 'settings' ) )->setValue( $d11_issuer, new VCAP\Settings() );
+$d11_asked = 0;
+add_filter(
+	'vcap_suspend_on_payment_reversal',
+	static function () use ( &$d11_asked ) {
+		++$d11_asked;
+		return false; // Counted only: nothing is suspended in this test.
+	}
+);
+$d11_order = new class( $d11_issuer ) extends WC_Order {
+	public function __construct( private VCAP\Issuer $issuer ) {}
+	public function get_id() { return 4721; }
+	public function update_status( $to, $note = '' ) { $this->issuer->on_payment_status( 4721, 'processing', $to, $this ); }
+};
+VCAP\Coupons\Settlement::review_hold( $d11_order, 'A gift card top-up could not be booked.' );
+$d11_own = $d11_asked;
+$d11_issuer->on_payment_status( 4721, 'processing', 'on-hold', $d11_order ); // A person (or the gateway) holds it.
+$d11_src = (string) file_get_contents( VCAP_PATH . 'src/Issuer.php' );
+check(
+	'DEC-D1-1: a review hold of the plugin itself (paid → on-hold, e.g. a top-up not booked) never suspends the vouchers just bought in the same order; a hold by a person or the gateway still does',
+	0 === $d11_own && 1 === $d11_asked && str_contains( $d11_src, "'on-hold' === \$to && Coupons\\Settlement::is_review_hold( (int) \$order->get_id() )" ),
+	wp_json_encode( array( $d11_own, $d11_asked ) )
+);
+// DEC-D1-2: "On hold" as a book-back status releases reservations only for an order put on hold after it was paid.
+add_filter( 'vcap_balance_restore_statuses', static fn() => array( 'on-hold', 'cancelled' ) ); // As the setting stores it (OD-8).
+$GLOBALS['vcap_test_options']['vcap_restore_on_cancel'] = 'no';
+$d12_settlement = ( new ReflectionClass( VCAP\Coupons\Settlement::class ) )->newInstanceWithoutConstructor();
+( new ReflectionProperty( VCAP\Coupons\Settlement::class, 'settings' ) )->setValue( $d12_settlement, new VCAP\Settings() );
+( new ReflectionProperty( VCAP\Coupons\Settlement::class, 'reservations' ) )->setValue( $d12_settlement, ( new ReflectionClass( VCAP\Coupons\Reservations::class ) )->newInstanceWithoutConstructor() );
+( new ReflectionProperty( VCAP\Coupons\Settlement::class, 'single_use' ) )->setValue( $d12_settlement, ( new ReflectionClass( VCAP\Coupons\SingleUse::class ) )->newInstanceWithoutConstructor() );
+$d12_reads = array();
+$d12_order = new class( $d12_reads ) extends WC_Order {
+	public function __construct( private array &$reads ) {}
+	public function get_id() { return 4722; }
+	public function get_status() { return 'on-hold'; }
+	public function get_payment_method() { return 'bacs'; }
+	public function get_meta( $key = '', $single = true ) {
+		if ( '_vcap_reservations' === $key ) {
+			$this->reads[] = $key; // Read only when the reservations are released.
+		}
+		return '';
+	}
+};
+$d12_released = array();
+foreach ( array( 'pending', 'checkout-draft', 'failed', 'processing', 'completed' ) as $d12_from ) {
+	$d12_reads = array();
+	$d12_settlement->order_status_changed( 4722, $d12_from, 'on-hold', $d12_order );
+	$d12_released[ $d12_from ] = (bool) $d12_reads;
+}
+$d12_reads = array();
+$d12_settlement->order_status_changed( 4722, 'pending', 'cancelled', $d12_order );
+$d12_cancel = (bool) $d12_reads;
+$d12_desc   = (string) ( array_values( array_filter( ( new VCAP\Settings() )->fields( 'redemption' ), static fn( $f ) => VCAP\Coupons\Settlement::RESTORE_OPTION === ( $f['id'] ?? '' ) ) )[0]['desc'] ?? '' );
+check(
+	'DEC-D1-2: with "On hold" as a book-back status, a bank transfer or cheque order (pending, checkout-draft or failed → on-hold) keeps its reservation; a paid order put on hold (processing/completed → on-hold) releases it; other book-back statuses are unchanged; the field says so',
+	array( 'pending' => false, 'checkout-draft' => false, 'failed' => false, 'processing' => true, 'completed' => true ) === $d12_released && true === $d12_cancel
+		&& ! VCAP\Coupons\Settlement::held_after_payment( '' ) && VCAP\Coupons\Settlement::held_after_payment( 'processing' )
+		&& str_contains( $d12_desc, 'an unpaid order waiting on hold for its payment (bank transfer, cheque) keeps its reservation' ),
+	wp_json_encode( array( $d12_released, $d12_cancel ) )
+);
+// DEC-D1-3: a command's maximum amount stored by WP-CLI "settings set" or an import without the currency key
+// records the shop currency, like the settings page (sanitize_amount( …, true )).
+$d13_opt                      = VCAP\API\V1\CommandLimits::option( 'voucher.issue', 'max_amount' );
+$d13_cur                      = VCAP\API\V1\CommandLimits::option( 'voucher.issue', 'max_amount_currency' );
+$GLOBALS['vcap_test_options'] = array( 'woocommerce_currency' => 'NOK', $d13_opt => '39000', $d13_cur => 'HUF' );
+$d13_before                   = VCAP\API\V1\CommandLimits::effective( 'voucher.issue', 'NOK' );
+$d13_valid                    = VCAP\SettingsTransfer::validate( $d13_opt, '900' );
+$d13_changed                  = VCAP\SettingsTransfer::apply( array( $d13_opt => $d13_valid ), VCAP\SettingsLog::VIA_CLI );
+$d13_cli_cur                  = $GLOBALS['vcap_test_options'][ $d13_cur ] ?? '';
+$d13_after                    = VCAP\API\V1\CommandLimits::effective( 'voucher.issue', 'NOK' );
+$GLOBALS['vcap_test_options'][ $d13_cur ] = 'HUF';
+VCAP\SettingsTransfer::apply( array( $d13_opt => '900' ), VCAP\SettingsLog::VIA_IMPORT ); // Unchanged amount: its currency stays.
+$d13_unchanged = $GLOBALS['vcap_test_options'][ $d13_cur ] ?? '';
+VCAP\SettingsTransfer::apply( array( $d13_opt => '' ), VCAP\SettingsLog::VIA_IMPORT );
+$d13_emptied = array_key_exists( $d13_cur, $GLOBALS['vcap_test_options'] );
+VCAP\SettingsTransfer::apply( array( $d13_opt => '500', $d13_cur => 'SEK' ), VCAP\SettingsLog::VIA_IMPORT ); // With the key: the file wins.
+$d13_with_key = $GLOBALS['vcap_test_options'][ $d13_cur ] ?? '';
+check(
+	'DEC-D1-3: WP-CLI "settings set" or an import of a command maximum amount without the currency key records the shop currency (the new amount is used after a currency switch); an unchanged amount keeps its currency, an emptied one drops it; a file with the currency key keeps the file value',
+	false === $d13_before['amount_allowed'] && in_array( $d13_opt, $d13_changed, true ) && 'NOK' === $d13_cli_cur && true === $d13_after['amount_allowed'] && 90000 === $d13_after['max_amount_minor']
+		&& 'HUF' === $d13_unchanged && false === $d13_emptied && 'SEK' === $d13_with_key,
+	wp_json_encode( array( $d13_valid, $d13_changed, $d13_cli_cur, $d13_after, $d13_unchanged, $d13_with_key ) )
+);
+// DEC-D1-4: the product check "delivered after expiry" follows the expiry behaviour like the delivery itself.
+$GLOBALS['vcap_test_options'] = $deca_saved_opts;
+$d14_base   = strtotime( '2026-01-10 12:00:00 UTC' );
+$d14_config = array_merge( ProductConfig::DEFAULTS, array( 'expiry_mode' => 'days', 'expiry_days' => 30, 'delivery' => 'delay', 'delivery_delay_days' => 45 ) );
+$d14_plain  = Delivery::delivery_after_expiry( $d14_config, $d14_base );
+$GLOBALS['vcap_test_filters']['vcap_expiry_behaviour']  = array( array( static fn() => 'grace', 1 ) );
+$GLOBALS['vcap_test_filters']['vcap_expiry_grace_days'] = array( array( static fn() => 30, 1 ) );
+$d14_grace_ok = Delivery::delivery_after_expiry( $d14_config, $d14_base );
+$GLOBALS['vcap_test_filters']['vcap_expiry_grace_days'] = array( array( static fn() => 10, 1 ) );
+$d14_grace_late = Delivery::delivery_after_expiry( $d14_config, $d14_base );
+$GLOBALS['vcap_test_filters']['vcap_expiry_behaviour'] = array( array( static fn() => 'never', 1 ) );
+$d14_never = Delivery::delivery_after_expiry( $d14_config, $d14_base );
+unset( $GLOBALS['vcap_test_filters']['vcap_expiry_behaviour'], $GLOBALS['vcap_test_filters']['vcap_expiry_grace_days'] );
+$d14_src = (string) file_get_contents( VCAP_PATH . 'src/ProductChecks.php' );
+check(
+	'DEC-D1-4: "delivered after expiry" uses the end of the grace period (30 grace days: delivery on day 45 is in time; 10: too late, the grace end is named); with "never" there is no finding; without grace the printed date counts as before',
+	is_array( $d14_plain ) && '2026-02-09' === $d14_plain['expiry'] && '2026-02-09' === $d14_plain['ends'] && null === $d14_grace_ok
+		&& is_array( $d14_grace_late ) && '2026-02-24' === $d14_grace_late['delivery'] && '2026-02-09' === $d14_grace_late['expiry'] && '2026-02-19' === $d14_grace_late['ends'] && null === $d14_never
+		&& str_contains( $d14_src, "\$late['ends'] !== \$late['expiry']" ) && str_contains( $d14_src, 'and their grace period ends on %3$s' ),
+	wp_json_encode( array( $d14_plain, $d14_grace_ok, $d14_grace_late, $d14_never ) )
+);
+$GLOBALS['vcap_test_options'] = $deca_saved_opts;
+$GLOBALS['vcap_test_filters'] = $deca_saved_filters;
+// DEC B
+// DEC-D2-1: the voucher commands run inside Source::with( Source::WORKFLOW ), so the ledger entry (VoucherRepository::log()
+// stores Source::current()) and vcap_voucher_event carry the source "workflow".
+$decb_saved_opts = $GLOBALS['vcap_test_options'] ?? array();
+$vc1_on( VCAP\API\V1\CommandLimits::COMMANDS );
+list( , $decb_inner, $decb_store ) = $vc1_new();
+$decb_be = new class( $decb_inner ) implements VCAP\API\V1\CommandBackend {
+	public array $sources = array();
+	public function __construct( public VCAP_Test_Command_Backend $in ) {}
+	private function seen( string $what ): void { $this->sources[] = $what . ':' . VCAP\Source::current(); }
+	public function voucher( int $id ): ?Voucher { return $this->in->voucher( $id ); }
+	public function user_can( int $user_id, string $capability ): bool { return $this->in->user_can( $user_id, $capability ); }
+	public function recipient( int $user_id ): ?array { return $this->in->recipient( $user_id ); }
+	public function shop_currency(): string { return $this->in->shop_currency(); }
+	public function today(): string { return $this->in->today(); }
+	public function product_refusal( int $product_id ): string { return $this->in->product_refusal( $product_id ); }
+	public function issue( array $args ): Voucher|WP_Error { $this->seen( 'issue' ); return $this->in->issue( $args ); }
+	public function void( Voucher $voucher ): bool { $this->seen( 'void' ); return $this->in->void( $voucher ); }
+	public function reactivate( Voucher $voucher ): bool { $this->seen( 'reactivate' ); return $this->in->reactivate( $voucher ); }
+	public function voided_after_refund( Voucher $voucher ): bool { return $this->in->voided_after_refund( $voucher ); }
+	public function redeem( Voucher $voucher, float $amount, string $target, string $key ): Voucher|WP_Error { $this->seen( 'redeem' ); return $this->in->redeem( $voucher, $amount, $target, $key ); }
+	public function history( int $voucher_id, ?float $amount, string $note ): void { $this->seen( 'history' ); $this->in->history( $voucher_id, $amount, $note ); }
+};
+$decb_cmd = new VCAP\API\V1\CommandService( $decb_be, $decb_store );
+$decb_r   = array(
+	$decb_cmd->issue( $vc1_args( array( 'recipient_user_id' => 21, 'amount_minor' => 1000, 'currency' => 'EUR' ) ) ),
+	$decb_cmd->void( $vc1_args( array( 'voucher_id' => 42 ) ) ),
+	$decb_cmd->reactivate( $vc1_args( array( 'voucher_id' => 43 ) ) ),
+	$decb_cmd->redeem( $vc1_args( array( 'voucher_id' => 44, 'amount_minor' => 2500, 'currency' => 'EUR', 'target' => 'course_unlock', 'authorized_by_user_id' => 8 ) ) ),
+);
+$decb_bad = array_filter( $decb_be->sources, static fn( $s ) => ! str_ends_with( $s, ':workflow' ) );
+check( 'DEC-D2-1: all four voucher commands book with source "workflow" (core call and history entry run inside Source::with( Source::WORKFLOW ))', 4 === count( array_filter( $decb_r, static fn( $r ) => 'done' === $r['status'] ) ) && array() === $decb_bad && in_array( 'issue:workflow', $decb_be->sources, true ) && in_array( 'void:workflow', $decb_be->sources, true ) && in_array( 'reactivate:workflow', $decb_be->sources, true ) && in_array( 'redeem:workflow', $decb_be->sources, true ) && in_array( 'history:workflow', $decb_be->sources, true ), wp_json_encode( array( $decb_r, $decb_be->sources ) ) );
+check( 'DEC-D2-1: the source is reset after a command – the ledger of the next request has its own source again', 'workflow' !== VCAP\Source::current() );
+$decb_wpdb = $GLOBALS['wpdb'] ?? null;
+$GLOBALS['wpdb'] = new class() {
+	public string $prefix = 'wp_'; public int $insert_id = 0; public array $rows = array();
+	public function insert( $table, $row ) { $this->rows[] = $row; $this->insert_id = count( $this->rows ); return 1; }
+	public function __call( $name, $args ) { return null; }
+};
+$GLOBALS['vcap_test_options'][ VCAP\Install::OPTION_DB_VERSION ] = VCAP\Install::EVENT_SOURCE_VERSION;
+$decb_col       = new ReflectionProperty( VCAP\Install::class, 'event_source' );
+$decb_col_saved = $decb_col->getValue();
+$decb_col->setValue( null, array( get_current_blog_id() => true ) + $decb_col_saved );
+$decb_events = array();
+add_action( 'vcap_voucher_event', $decb_listen = static function ( ...$a ) use ( &$decb_events ) { $decb_events[] = $a; }, 10, 9 );
+VCAP\Source::with( VCAP\Source::WORKFLOW, static fn() => ( new VCAP\VoucherRepository() )->log( 42, 'voided', null, null, 'marker' ) );
+remove_filter( 'vcap_voucher_event', $decb_listen );
+check( 'DEC-D2-1: a ledger entry written during a command stores source "workflow" and passes it to vcap_voucher_event', 'workflow' === ( $GLOBALS['wpdb']->rows[0]['source'] ?? null ) && 'workflow' === ( $decb_events[0][6] ?? null ), wp_json_encode( array( $GLOBALS['wpdb']->rows, $decb_events ) ) );
+$decb_col->setValue( null, $decb_col_saved );
+$GLOBALS['wpdb'] = $decb_wpdb;
+VCAP\Db::reset();
+$GLOBALS['vcap_test_options'] = $decb_saved_opts;
+$decb_doc = static fn( string $f ): string => (string) file_get_contents( dirname( __DIR__ ) . '/' . $f );
+check( 'DEC-D2-1: CONNECTORS.md and API.md name the source "workflow" of vcap_voucher_event', str_contains( $decb_doc( 'CONNECTORS.md' ), 'cli, web, workflow' ) && str_contains( $decb_doc( 'API.md' ), 'cli, web, workflow' ) );
+
+check( 'DEC-D2-2: vcap_voucher_redeemed is documented for every channel (shop, counter, external), not only the redemption API', str_contains( $decb_doc( 'docs/HOOKS.md' ), 'Fires once per completed redemption, whatever the channel' ) && ! str_contains( $decb_doc( 'docs/HOOKS.md' ), 'Fires once when an external redemption is completed' ) && str_contains( $decb_doc( 'API.md' ), '| Every completed redemption (after COMMIT), whatever the channel' ) );
+
+$decb_sm = $decb_doc( 'STATE_MACHINE.md' );
+check( 'DEC-D2-3: STATE_MACHINE.md names the real transitions (expired → active by extend_validity(), void → active/redeemed by restore_status()/reactivate(), redeemed → expired, api_refunded) and they are in the code', str_contains( $decb_sm, 'TopUp::extend_validity()' ) && str_contains( $decb_sm, 'Issuer::restore_status()' ) && str_contains( $decb_sm, 'vcap_command_reactivate()' ) && str_contains( $decb_sm, '→ `expired` bei derselben Rückbuchung' ) && str_contains( $decb_sm, '| `api_refunded` |' ) && ! str_contains( $decb_sm, 'nur durch Bearbeitung im Admin änderbar' )
+	&& str_contains( $vcap_source( 'VCAP\\TopUp', 'extend_validity' ), 'Voucher::STATUS_ACTIVE' ) && str_contains( $vcap_source( 'VCAP\\Issuer', 'restore_status' ), 'Voucher::STATUS_REDEEMED : Voucher::STATUS_ACTIVE' ) && str_contains( $vcap_source( 'VCAP\\API\\V1\\RedemptionService', 'refund' ), "'api_refunded'" ) );
+
+check( 'DEC-D2-4: README.md and readme.txt give the default of vcap_mpv_after_tax as in the register (new installations on, existing shops without a stored value off)', 'yes' === VCAP\SettingsRegistry::fresh_default( 'vcap_mpv_after_tax' ) && str_contains( $decb_doc( 'README.md' ), '(`vcap_mpv_after_tax`; Standard: Neuinstallationen an, bestehende Shops ohne gespeicherten Wert aus)' ) && str_contains( $decb_doc( 'readme.txt' ), '"Multi-purpose vouchers as payment" (on for new installations; off for existing shops without a stored value)' ) && ! str_contains( $decb_doc( 'README.md' ), '`vcap_mpv_after_tax`, Standard: aus' ) );
+check( 'DEC-D2-5: the activation statuses of physical cards are documented under "Delivery & downloads → Physical gift cards" (README.md, readme.txt, API.md), where the register puts them', 'delivery' === ( VCAP\SettingsRegistry::all()['vcap_physical_activation_statuses']['section'] ?? null ) && str_contains( $decb_doc( 'README.md' ), 'im Abschnitt „Delivery & downloads“, Block „Physical gift cards“' ) && str_contains( $decb_doc( 'readme.txt' ), 'Delivery & downloads → "Physical gift cards": order statuses that activate physical gift cards' ) && str_contains( $decb_doc( 'API.md' ), 'Delivery & downloads → *Physical gift cards*' ) && ! str_contains( $decb_doc( 'API.md' ), 'Integration rules*); each filter gets the setting and wins. Physical cards' ) );
+
+$decb_unav = function_exists( 'vcap_command_unavailable' ) ? (string) ( new ReflectionFunction( 'vcap_command_unavailable' ) )->getDocComment() : '';
+check( 'DEC-D2-6: vcap_command_unavailable() has @since and @internal and API.md marks it as an internal helper', str_contains( $decb_unav, '@since 1.3.0' ) && str_contains( $decb_unav, '@internal' ) && str_contains( $decb_doc( 'API.md' ), '`vcap_command_unavailable( string $command )` in the same file is an **internal helper**' ), $decb_unav );
+
+$decb_readme = $decb_doc( 'README.md' );
+check( 'DEC-D2-7: the README hook table names the journal_id context of vcap_store_credit_changed (7th) and vcap_gift_card_topped_up (5th), the ledger row of vcap_voucher_event (9th) and vcap_voucher_expiring (3 args) – as the code passes them', str_contains( $decb_readme, "Bestell-ID, Kontext-Array `[ 'journal_id' => int ]` (Journal-ID der Buchung; seit 1.3.0, Vertrag 1.7.0: mit 7 akzeptierten Argumenten registrieren)" ) && str_contains( $decb_readme, "Bestellposition, Kontext-Array `[ 'journal_id' => int ]` (Journal-ID der Aufladung; seit 1.3.0, Vertrag 1.7.0: mit 5 akzeptierten Argumenten registrieren)" ) && str_contains( $decb_readme, 'Benutzer-ID, Ledger-Eintrag (Array: `id`, `created_at` UTC' ) && str_contains( $decb_readme, '| `vcap_voucher_expiring` | 1.3.0 (Vertrag 1.9.0) |' )
+	&& str_contains( $vcap_source( 'VCAP\\StoreCredit', 'adjust' ), "Db::action( 'vcap_store_credit_changed', \$user_id, \$amount, \$fresh->balance, \$event, \$reason, \$order_id, array( 'journal_id' =>" ) && str_contains( (string) file_get_contents( dirname( __DIR__ ) . '/src/TopUp.php' ), "Db::action( 'vcap_gift_card_topped_up', \$card, \$amount, \$order, \$item, array( 'journal_id' =>" ) && str_contains( $vcap_source( 'VCAP\\VoucherRepository', 'log' ), "Db::action( 'vcap_voucher_event', \$voucher_id, \$event, \$amount, \$balance_after, Note::render( \$note ), \$order_id, \$source, (int) \$row['user_id'], \$entry )" ) && str_contains( (string) file_get_contents( dirname( __DIR__ ) . '/src/Delivery.php' ), "Db::action( 'vcap_voucher_expiring', \$voucher, \$days, \$expires )" ) );
+
+$decb_rows = array_values( array_filter( explode( "\n", $decb_doc( 'CONNECTORS.md' ) ), static fn( $l ) => (bool) preg_match( '/^\s*\| (Contract \| Plugin|\d+\.\d+\.\d+ \| \d+\.\d+\.\d+) \|/', $l ) ) );
+check( 'DEC-D2-8: every row of the contract version table in CONNECTORS.md is indented like its header (the table stays inside the list item)', count( $decb_rows ) >= 12 && array() === array_filter( $decb_rows, static fn( $l ) => ! str_starts_with( $l, '  | ' ) ), wp_json_encode( array_map( static fn( $l ) => substr( $l, 0, 20 ), $decb_rows ) ) );
 
 echo "\n$passed passed, $failed failed. Output: $out\n";
 exit( $failed ? 1 : 0 );
