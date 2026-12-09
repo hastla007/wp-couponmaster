@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Voucher Captain 1.0.0\n"
-"POT-Creation-Date: 2026-12-09 03:01+0000\n"
+"POT-Creation-Date: 2026-12-09 03:03+0000\n"
 "PO-Revision-Date: 2026-11-14 16:00+0000\n"
 "Last-Translator: \n"
 "Language-Team: German\n"
@@ -5493,52 +5493,52 @@ msgstr "Gutschein %1$s: Durch Währungsrundung war der Rabatt um %2$s größer a
 msgid "Released from order #%s"
 msgstr "Aus Bestellung #%s freigegeben"
 
-#: src/Coupons/Settlement.php:224
+#: src/Coupons/Settlement.php:236
 msgid "Voucher shortfall accepted by an administrator; the order can be fulfilled."
 msgstr "Gutschein-Fehlbetrag von einem Administrator akzeptiert; die Bestellung kann ausgeführt werden."
 
-#: src/Coupons/Settlement.php:240 src/Coupons/Settlement.php:356
+#: src/Coupons/Settlement.php:252 src/Coupons/Settlement.php:369
 msgid "Voucher balance shortfall requires manual review before fulfilment."
 msgstr "Fehlender Gutschein-Restwert erfordert vor der Ausführung eine manuelle Prüfung."
 
-#: src/Coupons/Settlement.php:255
+#: src/Coupons/Settlement.php:268
 msgid "A voucher of this order was cancelled or redeemed elsewhere: manual review required before fulfilment."
 msgstr "Ein Gutschein dieser Bestellung wurde storniert oder anderweitig eingelöst: Vor der Ausführung ist eine manuelle Prüfung nötig."
 
 #. translators: 1: voucher code, 2: order currency
-#: src/Coupons/Settlement.php:292
+#: src/Coupons/Settlement.php:305
 #, php-format
 msgid "Voucher %1$s: the discount could not be deducted from its balance because no exchange rate for %2$s is known. Review this order and adjust the charge before fulfilment."
 msgstr "Gutschein %1$s: Der Rabatt konnte nicht vom Restwert abgebucht werden, weil für %2$s kein Wechselkurs bekannt ist. Prüfen Sie diese Bestellung und passen Sie den Betrag vor der Ausführung an."
 
 #. translators: %s: order number
-#: src/Coupons/Settlement.php:300
+#: src/Coupons/Settlement.php:313
 #, php-format
 msgid "Used in order #%s"
 msgstr "Verwendet in Bestellung #%s"
 
 #. translators: %s: voucher code
-#: src/Coupons/Settlement.php:310
+#: src/Coupons/Settlement.php:323
 #, php-format
 msgid "Voucher %s: the discount could not be deducted from its balance. Review this order and adjust the charge before fulfilment."
 msgstr "Gutschein %s: Der Rabatt konnte nicht vom Restwert abgebucht werden. Bitte prüfen Sie diese Bestellung und passen Sie den Betrag vor der Ausführung an."
 
-#: src/Coupons/Settlement.php:320
+#: src/Coupons/Settlement.php:333
 msgid "A stored-value voucher balance changed during checkout. Review this order and adjust the charge before fulfilment."
 msgstr "Der Restwert eines Gutscheins hat sich während des Bezahlvorgangs geändert. Bitte prüfen Sie diese Bestellung und passen Sie den Betrag vor der Ausführung an."
 
 #. translators: 1: code, 2: amount, 3: remaining balance
-#: src/Coupons/Settlement.php:327
+#: src/Coupons/Settlement.php:340
 #, php-format
 msgid "Voucher %1$s: %2$s deducted, remaining balance %3$s."
 msgstr "Gutschein %1$s: %2$s abgezogen, Restwert %3$s."
 
-#: src/Coupons/Settlement.php:340
+#: src/Coupons/Settlement.php:353
 msgid "Gift card shortfall: the installed Pass Captain cannot hold ticket issuance. If this order contains tickets, check them – and update Pass Captain."
 msgstr "Fehlbetrag einer Geschenkkarte: Das installierte Pass Captain kann die Ticketausstellung nicht anhalten. Enthält diese Bestellung Tickets, prüfen Sie diese – und aktualisieren Sie Pass Captain."
 
 #. translators: %s: order number
-#: src/Coupons/Settlement.php:398
+#: src/Coupons/Settlement.php:411
 #, php-format
 msgid "Rounding rest of the net-price conversion in order #%s booked off"
 msgstr "Rundungsrest der Netto-Umrechnung in Bestellung #%s ausgebucht"
@@ -5754,68 +5754,68 @@ msgid "Security hold: the vouchers of this first order (above %2$s) are delivere
 msgstr "Sicherheitswartezeit: Die Gutscheine dieser ersten Bestellung (über %2$s) werden ab %1$s zugestellt und sind ab dann einlösbar. Verwenden Sie bei einem Gutschein „Jetzt senden“, um ihn früher freizugeben, oder stornieren Sie ihn."
 
 #. translators: %s: order status
-#: src/Delivery.php:520
+#: src/Delivery.php:524
 #, php-format
 msgid "Vouchers of this order are due but are not activated or sent: the order is not paid (status %s). They follow automatically once the order is paid again; void them if the payment does not come."
 msgstr "Gutscheine dieser Bestellung sind fällig, werden aber nicht aktiviert oder versendet: Die Bestellung ist nicht bezahlt (Status %s). Sie folgen automatisch, sobald die Bestellung wieder bezahlt ist; stornieren Sie sie, wenn die Zahlung ausbleibt."
 
-#: src/Delivery.php:619
+#: src/Delivery.php:623
 msgid "Voucher email was sent but its delivery state could not be saved."
 msgstr "Die Gutschein-E-Mail wurde versendet, aber der Zustellstatus konnte nicht gespeichert werden."
 
 #. translators: 1: voucher code, 2: number of failed attempts
-#: src/Delivery.php:954
+#: src/Delivery.php:958
 #, php-format
 msgid "Voucher %1$s could not be delivered after %2$d attempts and is no longer sent automatically. Check the email address and the email settings, then send it again on the voucher screen."
 msgstr "Gutschein %1$s konnte nach %2$d Versuchen nicht zugestellt werden und wird nicht mehr automatisch gesendet. Prüfen Sie die E-Mail-Adresse und die E-Mail-Einstellungen und senden Sie ihn dann in der Gutscheinansicht erneut."
 
 #. translators: 1: voucher code, 2: expiry date
-#: src/Delivery.php:985
+#: src/Delivery.php:989
 #, php-format
 msgid "Voucher %1$s was not delivered: it had already expired on %2$s, before its delivery date. Extend its validity and send it again, or refund the buyer."
 msgstr "Gutschein %1$s wurde nicht zugestellt: Er war bereits am %2$s abgelaufen, vor seinem Zustelldatum. Verlängern Sie die Gültigkeit und senden Sie ihn erneut, oder erstatten Sie dem Käufer den Betrag."
 
-#: src/Delivery.php:1012
+#: src/Delivery.php:1016
 msgid "recipient"
 msgstr "Empfänger"
 
-#: src/Delivery.php:1012
+#: src/Delivery.php:1016
 msgid "buyer"
 msgstr "Käufer"
 
 #. translators: 1: "recipient" or "buyer", 2: reason reported by the mail system
-#: src/Delivery.php:1020
+#: src/Delivery.php:1024
 #, php-format
 msgid "The email to the %1$s came back (bounce): %2$s"
 msgstr "Die E-Mail an den %1$s kam zurück (Rückläufer): %2$s"
 
 #. translators: %s: "recipient" or "buyer"
-#: src/Delivery.php:1022
+#: src/Delivery.php:1026
 #, php-format
 msgid "The email to the %s came back (bounce)."
 msgstr "Die E-Mail an den %s kam zurück (Rückläufer)."
 
 #. translators: 1: voucher code (masked), 2: email address (masked), 3: reason
-#: src/Delivery.php:1030
+#: src/Delivery.php:1034
 #, php-format
 msgid "The email with voucher %1$s to %2$s came back undelivered. %3$s Check the address and send the voucher again on the voucher screen."
 msgstr "Die E-Mail mit dem Gutschein %1$s an %2$s kam unzugestellt zurück. %3$s Prüfen Sie die Adresse und senden Sie den Gutschein auf der Gutscheinseite erneut."
 
 #. translators: %s: recipient email
-#: src/Delivery.php:1043
+#: src/Delivery.php:1047
 #, php-format
 msgid "The voucher you sent to %s could not be delivered: the email came back."
 msgstr "Der Gutschein, den Sie an %s gesendet haben, konnte nicht zugestellt werden: Die E-Mail kam zurück."
 
-#: src/Delivery.php:1048 src/Downloads.php:490 src/Downloads.php:541 templates/emails/plain/voucher.php:70 templates/emails/voucher.php:118
+#: src/Delivery.php:1052 src/Downloads.php:490 src/Downloads.php:541 templates/emails/plain/voucher.php:70 templates/emails/voucher.php:118
 msgid "Correct the recipient"
 msgstr "Empfänger korrigieren"
 
-#: src/Delivery.php:1049
+#: src/Delivery.php:1053
 msgid "Please contact us with the correct address."
 msgstr "Bitte kontaktieren Sie uns mit der richtigen Adresse."
 
-#: src/Delivery.php:1050
+#: src/Delivery.php:1054
 msgid "Your gift voucher could not be delivered"
 msgstr "Ihr Geschenkgutschein konnte nicht zugestellt werden"
 
@@ -8534,80 +8534,80 @@ msgid "refund deleted"
 msgstr "Erstattung gelöscht"
 
 #. translators: %s: order status
-#: src/Issuer.php:1872
+#: src/Issuer.php:1877
 #, php-format
 msgid "Payment of the purchase order reversed or held (status %s)"
 msgstr "Zahlung der Kaufbestellung zurückgebucht oder angehalten (Status %s)"
 
 #. translators: %s: voucher codes
-#: src/Issuer.php:1892
+#: src/Issuer.php:1897
 #, php-format
 msgid "The payment of this order was reversed or is held: its unused vouchers were suspended (%s). They become usable again when the order is paid."
 msgstr "Die Zahlung dieser Bestellung wurde zurückgebucht oder ist angehalten: Ihre unbenutzten Gutscheine wurden ausgesetzt (%s). Sie werden wieder nutzbar, sobald die Bestellung bezahlt ist."
 
 #. translators: %s: voucher codes
-#: src/Issuer.php:1896
+#: src/Issuer.php:1901
 #, php-format
 msgid "Vouchers already used stay valid (%s): check them."
 msgstr "Bereits benutzte Gutscheine bleiben gültig (%s): bitte prüfen."
 
-#: src/Issuer.php:1918
+#: src/Issuer.php:1923
 msgid "Purchase order paid again"
 msgstr "Kaufbestellung wieder bezahlt"
 
 #. translators: %s: voucher codes
-#: src/Issuer.php:1925
+#: src/Issuer.php:1930
 #, php-format
 msgid "The order is paid again: the suspended vouchers are usable again (%s)."
 msgstr "Die Bestellung ist wieder bezahlt: Die ausgesetzten Gutscheine sind wieder nutzbar (%s)."
 
 #. translators: %s: links to the vouchers
-#: src/Issuer.php:1941
+#: src/Issuer.php:1946
 #, php-format
 msgid "The order is paid again, but its vouchers were voided when it was cancelled or refunded: %s. If the customer did not get the money back, reactivate them on the voucher screen."
 msgstr "Die Bestellung ist wieder bezahlt, ihre Gutscheine wurden aber bei der Stornierung oder Erstattung storniert: %s. Hat der Kunde das Geld nicht zurückerhalten, reaktivieren Sie sie auf der Gutscheinseite."
 
 #. translators: %s: voucher codes
-#: src/Issuer.php:1946
+#: src/Issuer.php:1951
 #, php-format
 msgid "The order is paid again, but its vouchers stay voided from the cancellation or refund (%s). Reactivate them on the voucher screen (links in the order notes) if the customer did not get the money back."
 msgstr "Die Bestellung ist wieder bezahlt, ihre Gutscheine bleiben aber aus der Stornierung oder Erstattung storniert (%s). Reaktivieren Sie sie auf der Gutscheinseite (Links in den Bestellnotizen), wenn der Kunde das Geld nicht zurückerhalten hat."
 
-#: src/Issuer.php:1949
+#: src/Issuer.php:1954
 msgid "order paid again"
 msgstr "Bestellung wieder bezahlt"
 
-#: src/Issuer.php:1992
+#: src/Issuer.php:1997
 msgid "(purchased value taken off, topped-up value kept)"
 msgstr "(Kaufwert abgebucht, aufgeladener Wert bleibt)"
 
 #. translators: %s: voucher code
-#: src/Issuer.php:2022
+#: src/Issuer.php:2027
 #, php-format
 msgid "Voucher %s could NOT be voided after the refund or cancellation – it may still be redeemable. It is tried again automatically; until then disable it by hand on the voucher screen."
 msgstr "Gutschein %s konnte nach der Erstattung oder Stornierung NICHT ungültig gemacht werden – er ist möglicherweise noch einlösbar. Es wird automatisch erneut versucht; sperren Sie ihn bis dahin von Hand in der Gutscheinansicht."
 
 #. translators: %s: voucher code
-#: src/Issuer.php:2031
+#: src/Issuer.php:2036
 #, php-format
 msgid "Voucher %s could not be voided after its purchase was refunded or cancelled. Disable it on the voucher screen."
 msgstr "Gutschein %s konnte nicht ungültig gemacht werden, nachdem sein Kauf erstattet oder storniert wurde. Sperren Sie ihn in der Gutscheinansicht."
 
-#: src/Issuer.php:2053
+#: src/Issuer.php:2058
 msgid "Purchase order cancelled or refunded (retried)"
 msgstr "Kaufbestellung storniert oder erstattet (erneuter Versuch)"
 
 #. translators: %s: voucher code
-#: src/Issuer.php:2060
+#: src/Issuer.php:2065
 #, php-format
 msgid "Voucher %s voided (retried after the refund or cancellation)."
 msgstr "Gutschein %s ungültig gemacht (erneuter Versuch nach der Erstattung oder Stornierung)."
 
-#: src/Issuer.php:2087
+#: src/Issuer.php:2092
 msgid "(WooCommerce coupon could not be disabled – disable it manually)"
 msgstr "(WooCommerce-Code konnte nicht deaktiviert werden – bitte manuell deaktivieren)"
 
-#: src/Issuer.php:2155
+#: src/Issuer.php:2160
 msgid "WooCommerce coupon could not be enabled – enable it manually"
 msgstr "WooCommerce-Code konnte nicht aktiviert werden – bitte manuell aktivieren"
 
@@ -9715,34 +9715,40 @@ msgstr "Das feste Ablaufdatum %s ist überschritten: Jetzt verkaufte Gutscheine 
 msgid "Expiry \"Days after purchase\" has no number of days: the global default validity is used."
 msgstr "Ablauf „Tage nach Kauf“ ohne Anzahl Tage: Es gilt die globale Standard-Gültigkeit."
 
+#. translators: 1: delivery date, 2: expiry date, 3: end of the grace period
+#: src/ProductChecks.php:451
+#, php-format
+msgid "Vouchers sold now would be delivered on %1$s, but they expire on %2$s and their grace period ends on %3$s: the recipient would get an expired voucher (it is then not sent; the order gets a note). Choose an earlier delivery or a longer validity."
+msgstr "Jetzt verkaufte Gutscheine würden am %1$s zugestellt, laufen aber am %2$s ab und ihre Kulanzfrist endet am %3$s: Der Empfänger bekäme einen abgelaufenen Gutschein (er wird dann nicht gesendet; die Bestellung erhält eine Notiz). Wählen Sie eine frühere Zustellung oder eine längere Gültigkeit."
+
 #. translators: 1: delivery date, 2: expiry date
-#: src/ProductChecks.php:448
+#: src/ProductChecks.php:458
 #, php-format
 msgid "Vouchers sold now would be delivered on %1$s but expire on %2$s: the recipient would get an expired voucher (it is then not sent; the order gets a note). Choose an earlier delivery or a longer validity."
 msgstr "Jetzt verkaufte Gutscheine würden am %1$s zugestellt, laufen aber am %2$s ab: Der Empfänger bekäme einen abgelaufenen Gutschein (er wird dann nicht gesendet; die Bestellung erhält eine Notiz). Wählen Sie eine frühere Zustellung oder eine längere Gültigkeit."
 
-#: src/ProductChecks.php:455
+#: src/ProductChecks.php:465
 msgid "The product page field \"Delivery date\" is on, but the delivery is not \"On a date chosen by the customer\". A date the customer enters is used; save the product to make both settings match."
 msgstr "Das Produktseiten-Feld „Zustelldatum“ ist aktiv, die Zustellung ist aber nicht „An einem vom Kunden gewählten Datum“. Ein vom Kunden eingegebenes Datum wird verwendet; speichern Sie das Produkt, damit beide Einstellungen zusammenpassen."
 
-#: src/ProductChecks.php:458
+#: src/ProductChecks.php:468
 msgid "This gift card is set to \"Single use (whole value at once)\": whatever is not used in the first order is lost. Gift cards usually keep their remaining value – choose \"Multi-use with stored balance (gift card)\" under Usage."
 msgstr "Diese Geschenkkarte ist auf „Einmalig (gesamter Wert auf einmal)“ eingestellt: Was in der ersten Bestellung nicht verbraucht wird, verfällt. Geschenkkarten behalten üblicherweise ihren Restwert – wählen Sie unter „Verwendung“ die Option „Mehrfach verwendbar mit Restwert (Geschenkkarte)“."
 
 #. translators: %s: batch name
-#: src/ProductChecks.php:468
+#: src/ProductChecks.php:478
 #, php-format
 msgid "The code batch \"%s\" is empty: the product cannot be bought until you import more codes."
 msgstr "Der Code-Stapel „%s“ ist leer: Das Produkt kann erst wieder gekauft werden, wenn Sie weitere Codes importieren."
 
 #. translators: %s: batch name
-#: src/ProductChecks.php:470
+#: src/ProductChecks.php:480
 #, php-format
 msgid "The code batch \"%s\" is empty: new vouchers get random codes."
 msgstr "Der Code-Stapel „%s“ ist leer: Neue Gutscheine erhalten Zufallscodes."
 
 #. translators: 1: batch name, 2: number of free codes
-#: src/ProductChecks.php:476
+#: src/ProductChecks.php:486
 #, php-format
 msgid "The code batch \"%1$s\" has only %2$d free code left."
 msgid_plural "The code batch \"%1$s\" has only %2$d free codes left."
@@ -9750,52 +9756,52 @@ msgstr[0] "Der Code-Stapel „%1$s“ hat nur noch %2$d freien Code."
 msgstr[1] "Der Code-Stapel „%1$s“ hat nur noch %2$d freie Codes."
 
 #. translators: %s: variation name
-#: src/ProductChecks.php:487
+#: src/ProductChecks.php:497
 #, php-format
 msgid "The variation \"%s\" is not virtual: WooCommerce asks for a shipping address and may charge shipping for the voucher. Tick \"Virtual\" on the variation."
 msgstr "Die Variante „%s“ ist nicht virtuell: WooCommerce fragt nach einer Lieferadresse und berechnet für den Gutschein eventuell Versandkosten. Aktivieren Sie „Virtuell“ bei der Variante."
 
-#: src/ProductChecks.php:488 src/ProductSettings.php:181
+#: src/ProductChecks.php:498 src/ProductSettings.php:181
 msgid "Vouchers are sent by email as PDF. Tick \"Virtual\" at the top of the product data box – otherwise WooCommerce asks for a shipping address and may charge shipping for the voucher."
 msgstr "Gutscheine werden als PDF per E-Mail versendet. Kreuzen Sie oben in der Produktdaten-Box „Virtuell“ an – sonst fragt WooCommerce nach einer Lieferadresse und berechnet womöglich Versandkosten für den Gutschein."
 
-#: src/ProductChecks.php:642
+#: src/ProductChecks.php:652
 msgid "These voucher products have an invalid discount setup (a percentage that is not a fixed value between 0 and 100, or \"Fixed product discount\") and cannot be bought until it is corrected:"
 msgstr "Diese Gutscheinprodukte haben eine ungültige Rabatteinstellung (ein Prozentsatz, der kein fester Wert zwischen 0 und 100 ist, oder „Fester Produkt-Rabatt“) und können erst nach der Korrektur gekauft werden:"
 
-#: src/ProductChecks.php:645
+#: src/ProductChecks.php:655
 msgid "These voucher products have a fixed expiry date that has passed (or is missing) and can no longer be bought:"
 msgstr "Diese Gutscheinprodukte haben ein festes Ablaufdatum, das überschritten ist (oder fehlt), und können nicht mehr gekauft werden:"
 
-#: src/ProductChecks.php:650
+#: src/ProductChecks.php:660
 msgid "The imported code batch of these voucher products is empty (products set to \"stop selling\" cannot be bought, the others get random codes). Import more codes under Vouchers → Import codes:"
 msgstr "Der importierte Code-Stapel dieser Gutscheinprodukte ist leer (Produkte mit „nicht mehr verkaufen“ sind nicht kaufbar, die anderen erhalten Zufallscodes). Importieren Sie weitere Codes unter Gutscheine → Codes importieren:"
 
-#: src/ProductChecks.php:653
+#: src/ProductChecks.php:663
 msgid "The imported code batch of these voucher products is running low:"
 msgstr "Der importierte Code-Stapel dieser Gutscheinprodukte geht zur Neige:"
 
-#: src/ProductChecks.php:687
+#: src/ProductChecks.php:697
 msgid "Voucher products can be sold"
 msgstr "Gutscheinprodukte sind verkaufbar"
 
-#: src/ProductChecks.php:690
+#: src/ProductChecks.php:700
 msgid "No voucher product has an expired fixed expiry date or an empty code batch."
 msgstr "Kein Gutscheinprodukt hat ein abgelaufenes festes Ablaufdatum oder einen leeren Code-Stapel."
 
-#: src/ProductChecks.php:699
+#: src/ProductChecks.php:709
 msgid "Voucher products with an invalid discount setup (not purchasable):"
 msgstr "Gutscheinprodukte mit ungültiger Rabatteinstellung (nicht kaufbar):"
 
-#: src/ProductChecks.php:702
+#: src/ProductChecks.php:712
 msgid "Expired voucher products (fixed expiry date passed or missing, no longer purchasable):"
 msgstr "Abgelaufene Gutscheinprodukte (festes Ablaufdatum überschritten oder fehlt, nicht mehr kaufbar):"
 
-#: src/ProductChecks.php:705
+#: src/ProductChecks.php:715
 msgid "Voucher products with an empty code batch:"
 msgstr "Gutscheinprodukte mit leerem Code-Stapel:"
 
-#: src/ProductChecks.php:707
+#: src/ProductChecks.php:717
 msgid "Some voucher products cannot be sold as configured"
 msgstr "Einige Gutscheinprodukte können so nicht verkauft werden"
 
@@ -10970,6 +10976,10 @@ msgstr "Restwert und Kundenguthaben zurückbuchen bei"
 #: src/Settings.php:967
 msgid "Balances charged by an order are booked back (if \"Restore balance on cancellation\" is on) and reservations released when it reaches one of these statuses (default: Cancelled, Refunded, Failed). Any order status except the paid ones can be chosen; empty = the default."
 msgstr "Von einer Bestellung abgebuchter Restwert und abgebuchtes Kundenguthaben werden zurückgebucht (wenn „Restwert bei Stornierung wiederherstellen“ an ist) und Reservierungen freigegeben, wenn sie einen dieser Status erreicht (Standard: Storniert, Erstattet, Fehlgeschlagen). Wählbar ist jeder Bestellstatus außer den bezahlten; leer = Standard."
+
+#: src/Settings.php:967
+msgid "\"On hold\" books back and releases only when a paid order is put on hold; an unpaid order waiting on hold for its payment (bank transfer, cheque) keeps its reservation."
+msgstr "„In Wartestellung“ bucht nur zurück und gibt nur frei, wenn eine bezahlte Bestellung angehalten wird; eine unbezahlte Bestellung, die in Wartestellung auf ihre Zahlung wartet (Überweisung, Scheck), behält ihre Reservierung."
 
 #: src/Settings.php:1039
 msgid "Promotions and links"
