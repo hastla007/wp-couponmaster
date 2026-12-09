@@ -256,7 +256,7 @@ a condition without knowing the voucher code (an event carries the `voucher_id`,
 plugin booted (`vcap_loaded`); check `function_exists( 'vcap_read_voucher' )` or
 `version_compare( VCAP_CONTRACT_VERSION, '1.2.0', '>=' )`. The functions are thin wrappers of the service
 `vcap()->read` (`VCAP\API\V1\ReadService`, methods `voucher()`, `gift_card()`, `store_credit()`, `redemption()`,
-`redemptions()`, `order_vouchers()`).
+`redemptions()`, `order_vouchers()`, since contract 1.12.0 also `customer_vouchers()`).
 
 | Function | Argument | Returns | Since |
 |---|---|---|---|
@@ -266,6 +266,7 @@ plugin booted (`vcap_loaded`); check `function_exists( 'vcap_read_voucher' )` or
 | `vcap_read_redemption( int\|string $id )` | record id of an external redemption | redemption keys below, or `null` | 1.3.0 |
 | `vcap_read_redemptions( int\|string $voucher_id )` | voucher id | list of redemptions (redemption keys), newest first, at most 100; `[]` when it has none; `null` when the voucher id is unknown | 1.3.0 |
 | `vcap_read_order_vouchers( int\|string $order_id )` | WooCommerce order id | `order_id`, `voucher_count`, `voucher_ids` (int[]); `null` when no voucher belongs to the order | 1.3.0 |
+| `vcap_read_customer_vouchers( int\|string $email_or_user_id, array $args = array() )` | WordPress user id or e-mail address | `user_id`, `voucher_count`, `truncated`, `vouchers` (customer voucher keys below); `null` for an invalid id or address (contract 1.12.0, see "Vouchers of a customer") | 1.3.0 |
 
 **Voucher keys** (always all of them, in this order): `voucher_id`, `type` (`voucher`, `giftcard`, `ticket`, `credit` or
 a connector type), `status` (`active`, `scheduled`, `reserved`, `redeemed`, `expired`, `void`), `usage_mode`
@@ -298,6 +299,30 @@ existing keys keep their meaning.
 account, no cache entry, no hook) and do not check the current user: the caller decides who may see the result.
 Contact data and consent of a recipient are not part of them (open question F-13 of the suite specification, TODO.md
 → VOUCH-WF-15).
+
+**Vouchers of a customer (contract 1.12.0).** `vcap_read_customer_vouchers( $email_or_user_id, $args )` (service method
+`vcap()->read->customer_vouchers()`) finds the vouchers a customer bought (buyer address, or an order of the account),
+received (recipient address) or owns (account of the voucher, e.g. a store credit account). A user id also finds the
+vouchers of the account's e-mail address and of its newest 50 WooCommerce orders (`wc_get_orders()` with
+`customer_id`, so HPOS and the legacy order storage both work); an e-mail address (case does not matter) also finds those
+of the account with this address. Check `function_exists( 'vcap_read_customer_vouchers' )` or
+`version_compare( VCAP_CONTRACT_VERSION, '1.12.0', '>=' )`.
+
+- `$args`: `limit` (1…100, default 20; values outside are clamped), `status` (a status or a list; unknown values are
+  ignored), `types` (list of voucher types; default: all but `credit` – read a store credit account with
+  `vcap_read_store_credit()`).
+- Returns `user_id` (the account, `null` for none), `voucher_count` (all matches), `truncated` (more than `limit`) and
+  `vouchers`, newest first. **Customer voucher keys** (always all of them, in this order): `voucher_id`, `roles`
+  (subset of `buyer`, `recipient`, `owner`, in this order), `type`, `status`, `usage_mode`, `currency`, `amount_minor`
+  (face value), `balance_minor` (remaining value), `order_id`, `product_id`, `expires_at`, `created_at`, `updated_at`,
+  `delivered_at` – each `null` when not set. Details of one voucher: `vcap_read_voucher( $voucher_id )`.
+- `null` for an invalid id (zero, negative, not a whole number) or address, or before the plugin booted. A valid
+  customer without vouchers gets `voucher_count` 0 and an empty list.
+- Cost: one query per lookup (indexes `buyer_email`, `recipient_email`, `user_type`, `order_id`; at most 500 ids each,
+  so `voucher_count` is at most 2 000), one query for the rows by id, and `wc_get_orders()` for an account.
+- The addresses are only compared in the query (`WHERE`), never read or returned; the same "never returned" list as
+  above applies (no code, no mask, no name, no address). Like the other read functions it writes nothing and does not
+  check the current user: the caller checks a capability (e.g. `vcap_manage_vouchers`) before it shows the list.
 
 ```php
 add_action( 'vcap_voucher_event', function ( $voucher_id, $event ) {

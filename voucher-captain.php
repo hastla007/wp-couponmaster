@@ -51,9 +51,11 @@ define( 'VCAP_DB_VERSION', '1.9.0' );
  * event vcap_voucher_expiring and its lead times vcap_voucher_expiring_days (VC-13; API.md → "Voucher expires soon"),
  * 1.10.0 = plugin 1.3.0 with the settings rows of add-ons vcap_settings_addon_rows and the action vcap_settings_saved
  * (SET-VC-27; API.md → "Extension points for add-ons"), 1.11.0 = plugin 1.3.0 with the register attribute "cap" and
- * VCAP\SettingsRegistry::readable() (K-CAP; API.md → "Who may see a setting").
+ * VCAP\SettingsRegistry::readable() (K-CAP; API.md → "Who may see a setting"), 1.12.0 = plugin 1.3.0 with the read
+ * function of the vouchers of a customer vcap_read_customer_vouchers() / vcap()->read->customer_vouchers() (API.md →
+ * "Read functions").
  */
-define( 'VCAP_CONTRACT_VERSION', '1.11.0' );
+define( 'VCAP_CONTRACT_VERSION', '1.12.0' );
 define( 'VCAP_FILE', __FILE__ );
 define( 'VCAP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'VCAP_URL', plugin_dir_url( __FILE__ ) );

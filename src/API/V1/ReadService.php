@@ -44,6 +44,23 @@ final class ReadService {
 	/** Keys of read_order_vouchers(). */
 	public const ORDER_KEYS = array( 'order_id', 'voucher_count', 'voucher_ids' );
 
+	/** Keys of customer_vouchers(). */
+	public const CUSTOMER_KEYS = array( 'user_id', 'voucher_count', 'truncated', 'vouchers' );
+
+	/** Keys of each entry of customer_vouchers()['vouchers'], in this order. */
+	public const CUSTOMER_VOUCHER_KEYS = array( 'voucher_id', 'roles', 'type', 'status', 'usage_mode', 'currency', 'amount_minor', 'balance_minor', 'order_id', 'product_id', 'expires_at', 'created_at', 'updated_at', 'delivered_at' );
+
+	/** Roles of a customer in customer_vouchers(): bought it, received it, owns it (account of the voucher). */
+	public const CUSTOMER_ROLES = array( 'buyer', 'recipient', 'owner' );
+
+	/** Default and largest number of entries of customer_vouchers(). */
+	public const CUSTOMER_LIMIT     = 20;
+	public const MAX_CUSTOMER_LIMIT = 100;
+
+	/** Most voucher ids read per lookup (address, account, orders) and most orders of an account searched. */
+	public const CUSTOMER_SCAN   = 500;
+	public const CUSTOMER_ORDERS = 50;
+
 	/** Values of `delivery_state`. */
 	public const DELIVERY_STATES = array( 'delivered', 'scheduled', 'pending', 'given_up' );
 
@@ -52,6 +69,9 @@ final class ReadService {
 
 	/** Columns of the voucher table this facade reads – never code, token, names, addresses, message, fields, terms. */
 	private const VOUCHER_COLUMNS = 'id, type, status, order_id, product_id, variation_id, usage_mode, initial_amount, balance, currency, expires_at, user_id, send_to, delivery_at, delivered_at, delivered_roles, transferable, max_checkins, checkins, last_checkin_at, created_at, updated_at';
+
+	/** Columns of customer_vouchers() – the addresses are only compared in WHERE, never read. */
+	private const CUSTOMER_COLUMNS = 'id, type, status, order_id, product_id, variation_id, usage_mode, initial_amount, balance, currency, expires_at, delivered_at, created_at, updated_at';
 
 	/** Columns of the redemption table this facade reads – never redemption_key, target, request_hash, meta. */
 	private const REDEMPTION_COLUMNS = 'id, voucher_id, user_id, amount, state, expires_at, created_at, updated_at';
@@ -196,6 +216,135 @@ final class ReadService {
 			'voucher_count' => count( $ids ),
 			'voucher_ids'   => $ids,
 		);
+	}
+
+	/**
+	 * The vouchers of a customer: bought (buyer address or an order of the account), received (recipient address) or
+	 * owned (account of the voucher), newest first. Each entry has the keys of CUSTOMER_VOUCHER_KEYS; more details
+	 * with voucher() by `voucher_id`. Store credit accounts (type `credit`) are left out unless `types` names them
+	 * (they have their own read function store_credit()).
+	 *
+	 * A WordPress user id also finds the vouchers of the account's e-mail address and of its WooCommerce orders
+	 * (wc_get_orders(), HPOS and legacy storage alike, the newest CUSTOMER_ORDERS); an e-mail address also finds those
+	 * of the account with this address. Every lookup uses an index (`buyer_email`, `recipient_email`, `user_type`,
+	 * `order_id`) and reads at most CUSTOMER_SCAN ids; the rows are then read by id in one query.
+	 *
+	 * @since 1.3.0 (contract 1.12.0)
+	 * @param int|string           $email_or_user_id WordPress user id (int or string of digits) or e-mail address.
+	 * @param array<string, mixed> $args             `limit` (1…100, default 20, clamped), `status` (string|list, unknown values ignored), `types` (list of voucher types; default all but `credit`).
+	 * @return array<string, mixed>|null The keys of CUSTOMER_KEYS (`voucher_count` = all matches, `truncated` = more than `limit`), or null for an invalid id or address.
+	 */
+	public function customer_vouchers( int|string $email_or_user_id, array $args = array() ): ?array {
+		$person = self::customer( $email_or_user_id );
+		if ( null === $person ) {
+			return null;
+		}
+		list( $user_id, $email ) = $person;
+		global $wpdb;
+		$table = Install::tables()['vouchers'];
+		$roles = array();
+		$found = static function ( mixed $ids, string $role ) use ( &$roles ): void {
+			foreach ( is_array( $ids ) ? $ids : array() as $id ) {
+				$id = (int) $id;
+				if ( $id > 0 ) {
+					$roles[ $id ][ $role ] = true;
+				}
+			}
+		};
+		if ( '' !== $email ) {
+			$found( $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . $table . ' WHERE buyer_email = %s ORDER BY id DESC LIMIT %d', $email, self::CUSTOMER_SCAN ) ), 'buyer' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- table name of this plugin.
+			$found( $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . $table . ' WHERE recipient_email = %s ORDER BY id DESC LIMIT %d', $email, self::CUSTOMER_SCAN ) ), 'recipient' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- table name of this plugin.
+		}
+		if ( $user_id > 0 ) {
+			$found( $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . $table . ' WHERE user_id = %d ORDER BY id DESC LIMIT %d', $user_id, self::CUSTOMER_SCAN ) ), 'owner' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- table name of this plugin.
+			$orders = function_exists( 'wc_get_orders' ) ? wc_get_orders(
+				array(
+					'customer_id' => $user_id,
+					'limit'       => self::CUSTOMER_ORDERS,
+					'orderby'     => 'date',
+					'order'       => 'DESC',
+					'return'      => 'ids',
+				)
+			) : array();
+			$orders = array_values( array_filter( array_map( 'intval', is_array( $orders ) ? $orders : array() ) ) );
+			if ( array() !== $orders ) {
+				$found( $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . $table . ' WHERE order_id IN (' . implode( ',', array_fill( 0, count( $orders ), '%d' ) ) . ') ORDER BY id DESC LIMIT %d', array_merge( $orders, array( self::CUSTOMER_SCAN ) ) ) ), 'buyer' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- table name of this plugin, one placeholder per order id.
+			}
+		}
+		$out = array(
+			'user_id'       => $user_id > 0 ? $user_id : null,
+			'voucher_count' => 0,
+			'truncated'     => false,
+			'vouchers'      => array(),
+		);
+		if ( array() === $roles ) {
+			return $out;
+		}
+		$types    = isset( $args['types'] ) ? array_values( array_filter( array_map( 'strval', (array) $args['types'] ) ) ) : array();
+		$statuses = array_values( array_intersect( array_map( 'strval', (array) ( $args['status'] ?? array() ) ), array_keys( Voucher::statuses() ) ) );
+		$ids      = array_keys( $roles );
+		$where    = 'id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')';
+		$params   = $ids;
+		if ( array() !== $types ) {
+			$where .= ' AND type IN (' . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ')';
+			$params = array_merge( $params, $types );
+		} else {
+			$where .= " AND type <> 'credit'";
+		}
+		if ( array() !== $statuses ) {
+			$where .= ' AND status IN (' . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ')';
+			$params = array_merge( $params, $statuses );
+		}
+		$rows                 = $wpdb->get_results( $wpdb->prepare( 'SELECT ' . self::CUSTOMER_COLUMNS . ' FROM ' . $table . ' WHERE ' . $where . ' ORDER BY id DESC', $params ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- fixed columns, table name of this plugin, placeholders built above.
+		$rows                 = array_values( array_filter( is_array( $rows ) ? $rows : array(), static fn( $row ) => is_array( $row ) && isset( $roles[ (int) ( $row['id'] ?? 0 ) ] ) ) );
+		$limit                = max( 1, min( self::MAX_CUSTOMER_LIMIT, (int) ( $args['limit'] ?? self::CUSTOMER_LIMIT ) ) );
+		$out['voucher_count'] = count( $rows );
+		$out['truncated']     = count( $rows ) > $limit;
+		foreach ( array_slice( $rows, 0, $limit ) as $row ) {
+			$id                = (int) $row['id'];
+			$currency          = (string) $row['currency'];
+			$product           = (int) $row['variation_id'] > 0 ? (int) $row['variation_id'] : (int) $row['product_id'];
+			$out['vouchers'][] = array(
+				'voucher_id'    => $id,
+				'roles'         => array_values( array_intersect( self::CUSTOMER_ROLES, array_keys( $roles[ $id ] ) ) ),
+				'type'          => (string) $row['type'],
+				'status'        => (string) $row['status'],
+				'usage_mode'    => (string) $row['usage_mode'],
+				'currency'      => $currency,
+				'amount_minor'  => self::minor( $row['initial_amount'], $currency ),
+				'balance_minor' => self::minor( $row['balance'], $currency ),
+				'order_id'      => (int) $row['order_id'] > 0 ? (int) $row['order_id'] : null,
+				'product_id'    => $product > 0 ? $product : null,
+				'expires_at'    => self::utc( $row['expires_at'] ?? null ),
+				'created_at'    => self::utc( $row['created_at'] ?? null ),
+				'updated_at'    => self::utc( $row['updated_at'] ?? null ),
+				'delivered_at'  => self::utc( $row['delivered_at'] ?? null ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * User id and lower-case e-mail address of a customer, each found from the other; null for an invalid input.
+	 *
+	 * @param int|string $who User id (int or string of digits) or e-mail address.
+	 * @return array{0: int, 1: string}|null
+	 */
+	private static function customer( int|string $who ): ?array {
+		$user_id = is_int( $who ) || preg_match( '/^[0-9]+$/', $who ) ? self::id( is_int( $who ) ? $who : ltrim( $who, '0' ) ) : 0;
+		if ( null === $user_id ) {
+			return null;
+		}
+		if ( $user_id > 0 ) {
+			$user = function_exists( 'get_userdata' ) ? get_userdata( $user_id ) : false;
+			return array( $user_id, is_object( $user ) && isset( $user->user_email ) ? strtolower( trim( (string) $user->user_email ) ) : '' );
+		}
+		$email = strtolower( trim( (string) $who ) );
+		if ( '' === $email || strlen( $email ) > 200 || ! is_email( $email ) ) {
+			return null;
+		}
+		$user = function_exists( 'get_user_by' ) ? get_user_by( 'email', $email ) : false;
+		return array( is_object( $user ) && isset( $user->ID ) ? (int) $user->ID : 0, $email );
 	}
 
 	/**

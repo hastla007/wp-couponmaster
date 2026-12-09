@@ -95,6 +95,21 @@ if ( ! function_exists( 'vcap_read_order_vouchers' ) ) {
 	}
 }
 
+if ( ! function_exists( 'vcap_read_customer_vouchers' ) ) {
+	/**
+	 * Vouchers of a customer (bought, received or owned), newest first – without code, names or addresses; null for an
+	 * invalid user id or e-mail address or when the plugin has not booted.
+	 *
+	 * @since 1.3.0 (contract 1.12.0)
+	 * @param int|string           $email_or_user_id WordPress user id or e-mail address.
+	 * @param array<string, mixed> $args             `limit` (1…100, default 20), `status`, `types`.
+	 * @return array<string, mixed>|null
+	 */
+	function vcap_read_customer_vouchers( int|string $email_or_user_id, array $args = array() ): ?array {
+		return function_exists( 'vcap' ) && isset( vcap()->read ) ? vcap()->read->customer_vouchers( $email_or_user_id, $args ) : null;
+	}
+}
+
 if ( ! function_exists( 'vcap_command_unavailable' ) ) {
 	/**
 	 * Reply of a command when the plugin has not booted (vcap()->commands missing).

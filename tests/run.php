@@ -5682,9 +5682,9 @@ $pv62_text     = implode( "\n", array_column( $pv62_rows, 2 ) );
 preg_match_all( '/^\| `(vcap_[a-z0-9_]+)` \| 1\.3\.0 \|/m', (string) file_get_contents( VCAP_PATH . 'docs/HOOKS.md' ), $pv62_hooks );
 $pv62_unnamed = array_values( array_filter( $pv62_hooks[1], static fn( string $hook ) => ! str_contains( $pv62_text, '`' . $hook . '`' ) ) );
 check(
-	'PV-P6-2: VCAP_CONTRACT_VERSION is 1.11.0 (K-CAP) and the last row of the contract table in CONNECTORS.md; every hook marked 1.3.0 in docs/HOOKS.md is named in a contract row; readme.txt names contract 1.11.0, API.md the settings hooks of contract 1.8.0',
-	'1.11.0' === ( $pv62_const[1] ?? '' ) && $pv62_last === $pv62_const[1] && array() === $pv62_unnamed && count( $pv62_hooks[1] ) > 15
-		&& str_contains( (string) file_get_contents( VCAP_PATH . 'readme.txt' ), 'VCAP_CONTRACT_VERSION 1.11.0' ) && str_contains( (string) file_get_contents( VCAP_PATH . 'API.md' ), "version_compare( VCAP_CONTRACT_VERSION, '1.8.0', '>=' )" ),
+	'PV-P6-2: VCAP_CONTRACT_VERSION is 1.12.0 (customer vouchers) and the last row of the contract table in CONNECTORS.md; every hook marked 1.3.0 in docs/HOOKS.md is named in a contract row; readme.txt names contract 1.12.0, API.md the settings hooks of contract 1.8.0',
+	'1.12.0' === ( $pv62_const[1] ?? '' ) && $pv62_last === $pv62_const[1] && array() === $pv62_unnamed && count( $pv62_hooks[1] ) > 15
+		&& str_contains( (string) file_get_contents( VCAP_PATH . 'readme.txt' ), 'VCAP_CONTRACT_VERSION 1.12.0' ) && str_contains( (string) file_get_contents( VCAP_PATH . 'API.md' ), "version_compare( VCAP_CONTRACT_VERSION, '1.8.0', '>=' )" ),
 	$pv62_last . ' ' . implode( ', ', $pv62_unnamed )
 );
 
@@ -8229,6 +8229,98 @@ $GLOBALS['wpdb']              = $vc13_saved_wpdb;
 $GLOBALS['vcap_test_filters'] = $vc13_saved_filters;
 $GLOBALS['vcap_test_options'] = $vc13_saved_opts;
 VCAP\Db::reset();
+
+// VC-14 (contract 1.12.0): vouchers of a customer for Customer 360 of Support Captain Pro – found by buyer address,
+// recipient address, account and the account's orders (wc_get_orders, HPOS-safe), each lookup by an index; never a
+// code, a name or an address in the answer or in a SELECT list; limit clamped; null for an invalid input.
+echo "\nVC-14: vouchers of a customer (contract 1.12.0)\n";
+$vc14_saved_wpdb  = $GLOBALS['wpdb'] ?? null;
+$vc14_saved_users = $GLOBALS['vcap_test_users'] ?? array();
+$GLOBALS['wpdb']  = new VCAP_Test_Wpdb();
+if ( ! function_exists( 'get_userdata' ) ) {
+	function get_userdata( $id ) { foreach ( $GLOBALS['vcap_test_users'] ?? array() as $email => $u ) { if ( (int) $u->ID === (int) $id ) { return (object) array( 'ID' => (int) $id, 'user_email' => $email ); } } return false; }
+}
+if ( ! function_exists( 'wc_get_orders' ) ) {
+	function wc_get_orders( $args ) { $GLOBALS['vcap_test_wc_get_orders'][] = $args; return $GLOBALS['vcap_test_customer_orders'][ (int) ( $args['customer_id'] ?? 0 ) ] ?? array(); }
+}
+$GLOBALS['vcap_test_users']['kim@example.test'] = (object) array( 'ID' => 31, 'locale' => '' );
+$GLOBALS['vcap_test_customer_orders']           = array( 31 => array( 5001, '5002' ) );
+$GLOBALS['vcap_test_wc_get_orders']             = array();
+$vc14_row = static fn( int $id, array $over = array() ): array => $over + array(
+	'id' => (string) $id, 'code' => 'MARKERCUST-' . $id, 'type' => 'giftcard', 'status' => 'active', 'order_id' => '0', 'product_id' => '61', 'variation_id' => '0',
+	'usage_mode' => 'balance', 'initial_amount' => '25.0000', 'balance' => '10.0000', 'currency' => 'EUR', 'expires_at' => '2030-01-31 23:59:59', 'delivered_at' => '2026-11-05 09:00:00',
+	'buyer_name' => 'Marker Kim', 'buyer_email' => 'kim@example.test', 'recipient_name' => 'Marker Friend', 'recipient_email' => 'friend@example.test', 'token' => 'markercusttoken', 'message' => 'MARKER CUST MESSAGE',
+	'created_at' => '2026-11-0' . min( 9, $id % 10 ) . ' 08:00:00', 'updated_at' => '2026-11-10 08:00:00',
+);
+$vc14_rows = array(
+	71 => $vc14_row( 71 ),                                                                          // Bought by address.
+	72 => $vc14_row( 72, array( 'buyer_email' => 'other@example.test', 'recipient_email' => 'kim@example.test', 'status' => 'redeemed' ) ), // Received as a gift.
+	73 => $vc14_row( 73, array( 'type' => 'credit', 'user_id' => '31', 'order_id' => '0' ) ),        // Store credit account: left out by default.
+	74 => $vc14_row( 74, array( 'buyer_email' => 'billing-other@example.test', 'order_id' => '5002', 'variation_id' => '62', 'currency' => 'JPY', 'initial_amount' => '5000', 'balance' => '5000' ) ), // Order of the account.
+	75 => $vc14_row( 75, array( 'status' => 'void' ) ),
+);
+$GLOBALS['wpdb']->answers = array(
+	"/^SELECT id FROM wp_vcap_vouchers WHERE buyer_email = 'kim@example.test'/"     => array( '75', '71' ),
+	"/^SELECT id FROM wp_vcap_vouchers WHERE recipient_email = 'kim@example.test'/" => array( '72' ),
+	'/^SELECT id FROM wp_vcap_vouchers WHERE user_id = 31 /'                        => array( '73' ),
+	'/^SELECT id FROM wp_vcap_vouchers WHERE order_id IN \(5001,5002\)/'            => array( '74' ),
+	'/^SELECT id FROM wp_vcap_vouchers WHERE/'                                      => array(),
+	'/^SELECT id, type, status, .* FROM wp_vcap_vouchers WHERE id IN \(([0-9,]+)\)(.*) ORDER BY id DESC$/' => static function ( $q ) use ( $vc14_rows ) {
+		preg_match( '/WHERE id IN \(([0-9,]+)\)(.*) ORDER BY/', $q, $m );
+		$out = array();
+		foreach ( array_map( 'intval', explode( ',', $m[1] ) ) as $id ) {
+			$row = $vc14_rows[ $id ] ?? null;
+			if ( null === $row || ( str_contains( $m[2], "type <> 'credit'" ) && 'credit' === $row['type'] ) ) {
+				continue;
+			}
+			if ( preg_match( "/type IN \\(([^)]*)\\)/", $m[2], $t ) && ! str_contains( $t[1], "'" . $row['type'] . "'" ) ) {
+				continue;
+			}
+			if ( preg_match( "/status IN \\(([^)]*)\\)/", $m[2], $st ) && ! str_contains( $st[1], "'" . $row['status'] . "'" ) ) {
+				continue;
+			}
+			$out[ $id ] = $row;
+		}
+		krsort( $out );
+		return array_values( $out );
+	},
+);
+$vc14_read = new VCAP\API\V1\ReadService( new VCAP\VoucherRepository() );
+$vc14_res  = array(
+	'email'   => $vc14_read->customer_vouchers( ' Kim@Example.TEST ' ),
+	'user'    => $vc14_read->customer_vouchers( 31 ),
+	'userstr' => $vc14_read->customer_vouchers( '31' ),
+	'limit'   => $vc14_read->customer_vouchers( 31, array( 'limit' => 2 ) ),
+	'credit'  => $vc14_read->customer_vouchers( 31, array( 'types' => array( 'credit' ) ) ),
+	'status'  => $vc14_read->customer_vouchers( 31, array( 'status' => array( 'redeemed', 'bogus' ) ) ),
+	'none'    => $vc14_read->customer_vouchers( 'nobody@example.test' ),
+);
+$vc14_u = $vc14_res['user'];
+check( 'VC-14: customer_vouchers() returns the documented keys; each entry the customer voucher keys in order', is_array( $vc14_u ) && VCAP\API\V1\ReadService::CUSTOMER_KEYS === array_keys( $vc14_u ) && array() === array_filter( $vc14_u['vouchers'], static fn( $v ) => VCAP\API\V1\ReadService::CUSTOMER_VOUCHER_KEYS !== array_keys( $v ) ), wp_json_encode( $vc14_u ) );
+check(
+	'VC-14: an account finds bought (address and order), received and not the store credit account; newest first; roles; amounts in minor units',
+	is_array( $vc14_u ) && 31 === $vc14_u['user_id'] && 4 === $vc14_u['voucher_count'] && false === $vc14_u['truncated'] && array( 75, 74, 72, 71 ) === array_column( $vc14_u['vouchers'], 'voucher_id' )
+		&& array( 'buyer' ) === $vc14_u['vouchers'][1]['roles'] && 5002 === $vc14_u['vouchers'][1]['order_id'] && 62 === $vc14_u['vouchers'][1]['product_id'] && 5000 === $vc14_u['vouchers'][1]['amount_minor'] && 'JPY' === $vc14_u['vouchers'][1]['currency']
+		&& array( 'recipient' ) === $vc14_u['vouchers'][2]['roles'] && 'redeemed' === $vc14_u['vouchers'][2]['status'] && null === $vc14_u['vouchers'][2]['order_id']
+		&& 2500 === $vc14_u['vouchers'][3]['amount_minor'] && 1000 === $vc14_u['vouchers'][3]['balance_minor'] && '2030-01-31T23:59:59Z' === $vc14_u['vouchers'][3]['expires_at'] && '2026-11-05T09:00:00Z' === $vc14_u['vouchers'][3]['delivered_at'],
+	wp_json_encode( $vc14_u )
+);
+check( 'VC-14: an e-mail address (any case) finds the same vouchers through the account with this address; a user id as string works', is_array( $vc14_res['email'] ) && $vc14_res['email'] === $vc14_u && $vc14_res['userstr'] === $vc14_u );
+check( 'VC-14: the orders of the account come from wc_get_orders() with customer_id, newest 50, ids only (HPOS-safe)', array() !== $GLOBALS['vcap_test_wc_get_orders'] && array() === array_filter( $GLOBALS['vcap_test_wc_get_orders'], static fn( $a ) => 31 !== $a['customer_id'] || 'ids' !== $a['return'] || VCAP\API\V1\ReadService::CUSTOMER_ORDERS !== $a['limit'] ) );
+check( 'VC-14: limit marks a truncated list; types names the store credit account (role owner); status filters and ignores unknown values', 2 === count( $vc14_res['limit']['vouchers'] ) && true === $vc14_res['limit']['truncated'] && 4 === $vc14_res['limit']['voucher_count'] && array( 73 ) === array_column( $vc14_res['credit']['vouchers'], 'voucher_id' ) && array( 'owner' ) === $vc14_res['credit']['vouchers'][0]['roles'] && array( 72 ) === array_column( $vc14_res['status']['vouchers'], 'voucher_id' ) );
+$vc14_log = count( $GLOBALS['wpdb']->log );
+check( 'VC-14: limit is clamped to 1…100', 1 === count( $vc14_read->customer_vouchers( 31, array( 'limit' => 0 ) )['vouchers'] ) && 4 === count( $vc14_read->customer_vouchers( 31, array( 'limit' => 5000 ) )['vouchers'] ) && 100 === VCAP\API\V1\ReadService::MAX_CUSTOMER_LIMIT );
+check( 'VC-14: a valid customer without vouchers gets an empty list; invalid ids and addresses answer null without a query', array( 'user_id' => null, 'voucher_count' => 0, 'truncated' => false, 'vouchers' => array() ) === $vc14_res['none'] && null === $vc14_read->customer_vouchers( 0 ) && null === $vc14_read->customer_vouchers( -31 ) && null === $vc14_read->customer_vouchers( '0' ) && null === $vc14_read->customer_vouchers( '' ) && null === $vc14_read->customer_vouchers( 'MARKERCUST-71' ) && null === $vc14_read->customer_vouchers( '31abc' ) );
+$vc14_json   = strtolower( (string) wp_json_encode( $vc14_res ) );
+$vc14_leaked = array_values( array_filter( array( 'markercust-', 'marker kim', 'marker friend', 'kim@example.test', 'friend@example.test', 'billing-other@example.test', 'markercusttoken', 'marker cust message' ), static fn( $x ) => str_contains( $vc14_json, $x ) ) );
+check( 'VC-14: no code, name, address, token or message appears in any result', array() === $vc14_leaked, implode( ', ', $vc14_leaked ) );
+$vc14_selects = preg_replace( '/ FROM .*$/s', '', $GLOBALS['wpdb']->log );
+check( 'VC-14: only SELECTs; the select lists never name code, token, names, addresses or message', array() === preg_grep( '/^\s*SELECT\b/i', $GLOBALS['wpdb']->log, PREG_GREP_INVERT ) && ! preg_grep( '/\b(code|token|buyer_name|buyer_email|recipient_name|recipient_email|message|fields|terms)\b/', $vc14_selects ) && ! preg_grep( '/SELECT \*/', $GLOBALS['wpdb']->log ), implode( ' | ', $vc14_selects ) );
+$vc14_fn   = (string) file_get_contents( VCAP_PATH . 'src/functions.php' );
+$vc14_main = (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' );
+check( 'VC-14: vcap_read_customer_vouchers() wraps vcap()->read->customer_vouchers(), answers null before boot and is documented (API.md, CONNECTORS.md 1.12.0)', str_contains( $vc14_fn, 'function vcap_read_customer_vouchers( int|string $email_or_user_id, array $args = array() ): ?array' ) && str_contains( $vc14_fn, 'vcap()->read->customer_vouchers(' ) && null === vcap_read_customer_vouchers( 31 ) && str_contains( (string) file_get_contents( VCAP_PATH . 'API.md' ), '`vcap_read_customer_vouchers( int\|string $email_or_user_id, array $args = array() )`' ) && str_contains( (string) file_get_contents( VCAP_PATH . 'CONNECTORS.md' ), '| 1.12.0 | 1.3.0 | read function of the vouchers of a customer' ) && str_contains( $vc14_main, "define( 'VCAP_CONTRACT_VERSION', '1.12.0' );" ) );
+$GLOBALS['wpdb']            = $vc14_saved_wpdb;
+$GLOBALS['vcap_test_users'] = $vc14_saved_users;
 
 echo "\n$passed passed, $failed failed. Output: $out\n";
 exit( $failed ? 1 : 0 );
