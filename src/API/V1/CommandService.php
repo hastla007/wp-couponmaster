@@ -259,6 +259,19 @@ final class CommandService {
 	 * @return array<string, mixed> Reply (RESULT_KEYS).
 	 */
 	public function run( string $command, array $args ): array {
+		// DEC-D2-1: every ledger entry, history line and hook of a command carries the source "workflow" (Source::WORKFLOW),
+		// whatever request runs it (cron, REST, web). REST and scanner routes do not call the commands.
+		return \VCAP\Source::with( \VCAP\Source::WORKFLOW, fn(): array => $this->execute( $command, $args ) );
+	}
+
+	/**
+	 * Runs a command by its spec name (body of run(), inside the source "workflow").
+	 *
+	 * @param string               $command voucher.issue, voucher.void, voucher.reactivate or voucher.redeem.
+	 * @param array<string, mixed> $args    Fields.
+	 * @return array<string, mixed> Reply (RESULT_KEYS).
+	 */
+	private function execute( string $command, array $args ): array {
 		$day = $this->backend->today();
 		if ( ! isset( self::FIELDS[ $command ] ) ) {
 			return self::result( '', 'refused', 'unknown_command' );

@@ -8230,5 +8230,62 @@ $GLOBALS['vcap_test_filters'] = $vc13_saved_filters;
 $GLOBALS['vcap_test_options'] = $vc13_saved_opts;
 VCAP\Db::reset();
 
+// DEC B
+// DEC-D2-1: the voucher commands run inside Source::with( Source::WORKFLOW ), so the ledger entry (VoucherRepository::log()
+// stores Source::current()) and vcap_voucher_event carry the source "workflow".
+$decb_saved_opts = $GLOBALS['vcap_test_options'] ?? array();
+$vc1_on( VCAP\API\V1\CommandLimits::COMMANDS );
+list( , $decb_inner, $decb_store ) = $vc1_new();
+$decb_be = new class( $decb_inner ) implements VCAP\API\V1\CommandBackend {
+	public array $sources = array();
+	public function __construct( public VCAP_Test_Command_Backend $in ) {}
+	private function seen( string $what ): void { $this->sources[] = $what . ':' . VCAP\Source::current(); }
+	public function voucher( int $id ): ?Voucher { return $this->in->voucher( $id ); }
+	public function user_can( int $user_id, string $capability ): bool { return $this->in->user_can( $user_id, $capability ); }
+	public function recipient( int $user_id ): ?array { return $this->in->recipient( $user_id ); }
+	public function shop_currency(): string { return $this->in->shop_currency(); }
+	public function today(): string { return $this->in->today(); }
+	public function product_refusal( int $product_id ): string { return $this->in->product_refusal( $product_id ); }
+	public function issue( array $args ): Voucher|WP_Error { $this->seen( 'issue' ); return $this->in->issue( $args ); }
+	public function void( Voucher $voucher ): bool { $this->seen( 'void' ); return $this->in->void( $voucher ); }
+	public function reactivate( Voucher $voucher ): bool { $this->seen( 'reactivate' ); return $this->in->reactivate( $voucher ); }
+	public function voided_after_refund( Voucher $voucher ): bool { return $this->in->voided_after_refund( $voucher ); }
+	public function redeem( Voucher $voucher, float $amount, string $target, string $key ): Voucher|WP_Error { $this->seen( 'redeem' ); return $this->in->redeem( $voucher, $amount, $target, $key ); }
+	public function history( int $voucher_id, ?float $amount, string $note ): void { $this->seen( 'history' ); $this->in->history( $voucher_id, $amount, $note ); }
+};
+$decb_cmd = new VCAP\API\V1\CommandService( $decb_be, $decb_store );
+$decb_r   = array(
+	$decb_cmd->issue( $vc1_args( array( 'recipient_user_id' => 21, 'amount_minor' => 1000, 'currency' => 'EUR' ) ) ),
+	$decb_cmd->void( $vc1_args( array( 'voucher_id' => 42 ) ) ),
+	$decb_cmd->reactivate( $vc1_args( array( 'voucher_id' => 43 ) ) ),
+	$decb_cmd->redeem( $vc1_args( array( 'voucher_id' => 44, 'amount_minor' => 2500, 'currency' => 'EUR', 'target' => 'course_unlock', 'authorized_by_user_id' => 8 ) ) ),
+);
+$decb_bad = array_filter( $decb_be->sources, static fn( $s ) => ! str_ends_with( $s, ':workflow' ) );
+check( 'DEC-D2-1: all four voucher commands book with source "workflow" (core call and history entry run inside Source::with( Source::WORKFLOW ))', 4 === count( array_filter( $decb_r, static fn( $r ) => 'done' === $r['status'] ) ) && array() === $decb_bad && in_array( 'issue:workflow', $decb_be->sources, true ) && in_array( 'void:workflow', $decb_be->sources, true ) && in_array( 'reactivate:workflow', $decb_be->sources, true ) && in_array( 'redeem:workflow', $decb_be->sources, true ) && in_array( 'history:workflow', $decb_be->sources, true ), wp_json_encode( array( $decb_r, $decb_be->sources ) ) );
+check( 'DEC-D2-1: the source is reset after a command – the ledger of the next request has its own source again', 'workflow' !== VCAP\Source::current() );
+$decb_wpdb = $GLOBALS['wpdb'] ?? null;
+$GLOBALS['wpdb'] = new class() {
+	public string $prefix = 'wp_'; public int $insert_id = 0; public array $rows = array();
+	public function insert( $table, $row ) { $this->rows[] = $row; $this->insert_id = count( $this->rows ); return 1; }
+	public function __call( $name, $args ) { return null; }
+};
+$GLOBALS['vcap_test_options'][ VCAP\Install::OPTION_DB_VERSION ] = VCAP\Install::EVENT_SOURCE_VERSION;
+$decb_col       = new ReflectionProperty( VCAP\Install::class, 'event_source' );
+$decb_col_saved = $decb_col->getValue();
+$decb_col->setValue( null, array( get_current_blog_id() => true ) + $decb_col_saved );
+$decb_events = array();
+add_action( 'vcap_voucher_event', $decb_listen = static function ( ...$a ) use ( &$decb_events ) { $decb_events[] = $a; }, 10, 9 );
+VCAP\Source::with( VCAP\Source::WORKFLOW, static fn() => ( new VCAP\VoucherRepository() )->log( 42, 'voided', null, null, 'marker' ) );
+remove_filter( 'vcap_voucher_event', $decb_listen );
+check( 'DEC-D2-1: a ledger entry written during a command stores source "workflow" and passes it to vcap_voucher_event', 'workflow' === ( $GLOBALS['wpdb']->rows[0]['source'] ?? null ) && 'workflow' === ( $decb_events[0][6] ?? null ), wp_json_encode( array( $GLOBALS['wpdb']->rows, $decb_events ) ) );
+$decb_col->setValue( null, $decb_col_saved );
+$GLOBALS['wpdb'] = $decb_wpdb;
+VCAP\Db::reset();
+$GLOBALS['vcap_test_options'] = $decb_saved_opts;
+$decb_doc = static fn( string $f ): string => (string) file_get_contents( dirname( __DIR__ ) . '/' . $f );
+check( 'DEC-D2-1: CONNECTORS.md and API.md name the source "workflow" of vcap_voucher_event', str_contains( $decb_doc( 'CONNECTORS.md' ), 'cli, web, workflow' ) && str_contains( $decb_doc( 'API.md' ), 'cli, web, workflow' ) );
+
+check( 'DEC-D2-2: vcap_voucher_redeemed is documented for every channel (shop, counter, external), not only the redemption API', str_contains( $decb_doc( 'docs/HOOKS.md' ), 'Fires once per completed redemption, whatever the channel' ) && ! str_contains( $decb_doc( 'docs/HOOKS.md' ), 'Fires once when an external redemption is completed' ) && str_contains( $decb_doc( 'API.md' ), '| Every completed redemption (after COMMIT), whatever the channel' ) );
+
 echo "\n$passed passed, $failed failed. Output: $out\n";
 exit( $failed ? 1 : 0 );

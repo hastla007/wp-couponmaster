@@ -738,12 +738,13 @@ final class RedemptionService {
 		$data = $this->redemption_data( $this->get_row( $key ) );
 		if ( self::STATE_COMMITTED === $to ) {
 			/**
-			 * Fires once when an external redemption is completed.
+			 * Fires once per completed redemption, whatever the channel (D7): shop (order), counter (scanner, till,
+			 * admin) and external (redemption API). Read the channel from the "channel" field.
 			 *
 			 * @since 1.1.0
 			 * @param array $data Redemption data: redemption_key, voucher_id, code, user_id, target, amount,
-			 *                    currency, state, committed_at (UTC), meta; channel "external" (shop and counter
-			 *                    redemptions fire it too, with channel "shop" or "counter", see
+			 *                    currency, state, committed_at (UTC), meta; channel "external" here (shop and counter
+			 *                    redemptions fire it with channel "shop" or "counter" and their own fields, see
 			 *                    VoucherRepository::fire_redeemed()).
 			 */
 			\VCAP\Db::action(
