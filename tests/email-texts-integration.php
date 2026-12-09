@@ -6,6 +6,14 @@
  *   wp eval-file tests/email-texts-integration.php
  */
 
+if ( ! function_exists( 'vcap_test_free_item_id' ) ) {
+	/** Next unused order item ID from $base on, so test vouchers never collide on the order_item_slot key (random IDs did). */
+	function vcap_test_free_item_id( int $base ): int {
+		global $wpdb;
+		return max( $base, (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(order_item_id) FROM {$wpdb->prefix}vcap_vouchers WHERE order_item_id >= %d", $base ) ) ) + 1;
+	}
+}
+
 function vcap_mail_assert( bool $condition, string $message, $detail = null ): void {
 	if ( ! $condition ) {
 		throw new RuntimeException( 'FAIL: ' . $message . ( null === $detail ? '' : ' – ' . wp_json_encode( $detail ) ) );
@@ -134,7 +142,7 @@ function vcap_mail_voucher( array $props ): VCAP\Voucher {
 	$product->save();
 	$v                 = new VCAP\Voucher();
 	$v->code           = 'MAIL-' . strtoupper( wp_generate_password( 8, false, false ) );
-	$v->order_item_id  = 99000000 + random_int( 1, 900000 );
+	$v->order_item_id  = vcap_test_free_item_id( 99000000 );
 	$v->product_id     = $product->get_id();
 	$v->type           = $props['type'] ?? 'voucher';
 	$v->discount_type  = $props['discount_type'] ?? 'fixed_cart';

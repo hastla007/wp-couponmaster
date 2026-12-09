@@ -4,6 +4,14 @@
  *   wp eval-file tests/reports-integration.php
  */
 
+if ( ! function_exists( 'vcap_test_free_item_id' ) ) {
+	/** Next unused order item ID from $base on, so test vouchers never collide on the order_item_slot key (random IDs did). */
+	function vcap_test_free_item_id( int $base ): int {
+		global $wpdb;
+		return max( $base, (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(order_item_id) FROM {$wpdb->prefix}vcap_vouchers WHERE order_item_id >= %d", $base ) ) ) + 1;
+	}
+}
+
 function vcap_report_assert( bool $condition, string $message ): void {
 	if ( ! $condition ) {
 		throw new RuntimeException( 'FAIL: ' . $message );
@@ -75,7 +83,7 @@ vcap_report_assert( __( 'Type', 'voucher-captain' ) === $csv[0][0] && count( $cs
 $ledger_new = static function ( string $mode, float $value ) use ( $tag ) {
 	$v                 = new VCAP\Voucher();
 	$v->code           = 'ledger-' . $mode . '-' . strtolower( wp_generate_password( 8, false, false ) );
-	$v->order_item_id  = 94000000 + random_int( 1, 9999999 );
+	$v->order_item_id  = vcap_test_free_item_id( 94000000 );
 	$v->type           = 'balance' === $mode ? 'giftcard' : 'voucher';
 	$v->usage_mode     = $mode;
 	$v->initial_amount = $value;
@@ -236,7 +244,7 @@ remove_filter( 'woocommerce_order_number', $u5_number, 10 );
 $t14_new = static function ( string $mode, float $value, array $props = array() ) {
 	$v                 = new VCAP\Voucher();
 	$v->code           = 'ledger-t14-' . strtolower( wp_generate_password( 8, false, false ) );
-	$v->order_item_id  = 94000000 + random_int( 1, 9999999 );
+	$v->order_item_id  = vcap_test_free_item_id( 94000000 );
 	$v->type           = $props['type'] ?? ( 'balance' === $mode ? 'giftcard' : 'voucher' );
 	$v->usage_mode     = $mode;
 	$v->discount_type  = $props['discount_type'] ?? 'fixed_cart';

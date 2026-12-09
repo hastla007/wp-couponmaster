@@ -7,6 +7,14 @@
  *   wp eval-file tests/pos-integration.php
  */
 
+if ( ! function_exists( 'vcap_test_free_item_id' ) ) {
+	/** Next unused order item ID from $base on, so test vouchers never collide on the order_item_slot key (random IDs did). */
+	function vcap_test_free_item_id( int $base ): int {
+		global $wpdb;
+		return max( $base, (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(order_item_id) FROM {$wpdb->prefix}vcap_vouchers WHERE order_item_id >= %d", $base ) ) ) + 1;
+	}
+}
+
 use VCAP\Counter;
 use VCAP\Install;
 use VCAP\Voucher;
@@ -54,7 +62,7 @@ function vcap_pos_voucher( string $mode = 'balance', float $value = 100.0, array
 function vcap_pos_ticket( int $admissions ): Voucher {
 	$ticket                 = new Voucher();
 	$ticket->code           = 'vcap-pos-t-' . strtolower( wp_generate_password( 10, false, false ) );
-	$ticket->order_item_id  = 83000000 + wp_rand( 1, 999999 );
+	$ticket->order_item_id  = vcap_test_free_item_id( 83000000 );
 	$ticket->type           = 'ticket';
 	$ticket->usage_mode     = 'single';
 	$ticket->discount_type  = 'fixed_cart';

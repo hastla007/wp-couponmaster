@@ -4,6 +4,14 @@
  *   wp eval-file tests/shortcodes-integration.php
  */
 
+if ( ! function_exists( 'vcap_test_free_item_id' ) ) {
+	/** Next unused order item ID from $base on, so test vouchers never collide on the order_item_slot key (random IDs did). */
+	function vcap_test_free_item_id( int $base ): int {
+		global $wpdb;
+		return max( $base, (int) $wpdb->get_var( $wpdb->prepare( "SELECT MAX(order_item_id) FROM {$wpdb->prefix}vcap_vouchers WHERE order_item_id >= %d", $base ) ) ) + 1;
+	}
+}
+
 function vcap_sc_assert( bool $condition, string $message ): void {
 	if ( ! $condition ) {
 		throw new RuntimeException( 'FAIL: ' . $message );
@@ -188,7 +196,7 @@ $check = static function ( array $props ) use ( $tag ) {
 	$v                 = new VCAP\Voucher();
 	// Letters only: the code is printed, and a random "80" or "12" in it would decide the amount checks below.
 	$v->code           = 'vcap-bal-' . strtr( strtolower( wp_generate_password( 8, false, false ) ), '0123456789', 'abcdefghij' );
-	$v->order_item_id  = 70000000 + random_int( 1, 9999999 );
+	$v->order_item_id  = vcap_test_free_item_id( 70000000 );
 	$v->type           = $props['type'] ?? 'giftcard';
 	$v->usage_mode     = $props['usage_mode'] ?? 'balance';
 	$v->discount_type  = $props['discount_type'] ?? 'fixed_cart';
