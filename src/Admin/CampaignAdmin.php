@@ -88,7 +88,7 @@ final class CampaignAdmin {
 					echo esc_html(
 						$report['error'] ? $report['error'] : ( ! empty( $report['message'] ) ? $report['message'] : sprintf(
 							/* translators: 1: number of codes, 2: campaign or batch name */
-							__( '%1$d codes created in "%2$s".', 'voucher-captain' ),
+							_n( '%1$d code created in "%2$s".', '%1$d codes created in "%2$s".', (int) $report['count'], 'voucher-captain' ),
 							$report['count'],
 							$report['name']
 						) )
@@ -150,7 +150,7 @@ final class CampaignAdmin {
 
 			<h2><?php esc_html_e( 'Campaigns', 'voucher-captain' ); ?></h2>
 			<table class="widefat striped">
-				<thead><tr><th><?php esc_html_e( 'Campaign', 'voucher-captain' ); ?></th><th><?php esc_html_e( 'Coupons', 'voucher-captain' ); ?></th><?php do_action( 'vcap_campaigns_table_header' ); ?><th></th></tr></thead>
+				<thead><tr><th scope="col"><?php esc_html_e( 'Campaign', 'voucher-captain' ); ?></th><th scope="col"><?php esc_html_e( 'Coupons', 'voucher-captain' ); ?></th><?php do_action( 'vcap_campaigns_table_header' ); ?><th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'voucher-captain' ); ?></span></th></tr></thead>
 				<tbody>
 				<?php
 				$campaigns = $this->campaigns->campaigns();

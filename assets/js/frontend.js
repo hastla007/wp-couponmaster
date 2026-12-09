@@ -28,7 +28,8 @@
 			$input.attr( 'aria-describedby', described );
 		}
 		var left = Math.max( 0, max - $input.val().length );
-		var text = ( i18n.charsLeft || '%d' ).replace( '%d', left );
+		var format = ( 1 === left ? i18n.charsLeftOne : i18n.charsLeft ) || i18n.charsLeft || '%d';
+		var text = format.replace( '%d', left );
 		if ( $counter.text() === text ) {
 			return;
 		}

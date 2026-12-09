@@ -183,6 +183,12 @@ final class ReportsAdmin {
 		<?php
 	}
 
+	/** DEC-D3-6: a report date ("Y-m-d") in the site's date format; the raw value when it is not a valid date. */
+	public static function display_date( string $date ): string {
+		$shown = \VCAP\LocalDate::format( $date, (string) get_option( 'date_format' ) );
+		return '' !== $shown ? $shown : $date;
+	}
+
 	/** M12-92: key figures of a period (sold, redeemed, open, expired, best-selling products). */
 	private function overview_page(): void {
 		list( $from, $to ) = self::range( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
@@ -192,7 +198,7 @@ final class ReportsAdmin {
 			array( __( 'Sold', 'voucher-captain' ), $money( $o['sold']['value'] ), sprintf( /* translators: %d: number of vouchers */ _n( '%d voucher from orders', '%d vouchers from orders', $o['sold']['count'], 'voucher-captain' ), $o['sold']['count'] ) ),
 			array( __( 'Issued without order', 'voucher-captain' ), $money( $o['free']['value'] ), sprintf( /* translators: %d: number of vouchers */ _n( '%d voucher (goodwill, prizes, imports)', '%d vouchers (goodwill, prizes, imports)', $o['free']['count'], 'voucher-captain' ), $o['free']['count'] ) ),
 			array( __( 'Redeemed', 'voucher-captain' ), $money( $o['redeemed'] ), __( 'net of cancelled redemptions and refunds', 'voucher-captain' ) ),
-			array( __( 'Open', 'voucher-captain' ), $money( $o['open']['value'] ), sprintf( /* translators: 1: number of vouchers, 2: date */ _n( '%1$d voucher with value left on %2$s', '%1$d vouchers with value left on %2$s', $o['open']['count'], 'voucher-captain' ), $o['open']['count'], $to ) ),
+			array( __( 'Open', 'voucher-captain' ), $money( $o['open']['value'] ), sprintf( /* translators: 1: number of vouchers, 2: date */ _n( '%1$d voucher with value left on %2$s', '%1$d vouchers with value left on %2$s', $o['open']['count'], 'voucher-captain' ), $o['open']['count'], self::display_date( $to ) ) ),
 			array( __( 'Expired', 'voucher-captain' ), $money( $o['expired']['value'] ), sprintf( /* translators: %d: number of vouchers */ _n( '%d voucher expired with value left', '%d vouchers expired with value left', $o['expired']['count'], 'voucher-captain' ), $o['expired']['count'] ) ),
 		);
 		?>
@@ -479,8 +485,18 @@ final class ReportsAdmin {
 			<?php endif; ?>
 			<p class="description">
 				<?php
-				/* translators: %d: number of Pass Captain orders checked */
-				echo esc_html( sprintf( __( 'Compares the vouchers used in Pass Captain (ticket checkout and ticket vouchers) with the redemptions in Voucher Captain: state, amount and refunds. %d Pass Captain orders checked; only differences are listed, nothing is changed.', 'voucher-captain' ), (int) $result['checked'] ) );
+				echo esc_html(
+					sprintf(
+						/* translators: %d: number of Pass Captain orders checked */
+						_n(
+							'Compares the vouchers used in Pass Captain (ticket checkout and ticket vouchers) with the redemptions in Voucher Captain: state, amount and refunds. %d Pass Captain order checked; only differences are listed, nothing is changed.',
+							'Compares the vouchers used in Pass Captain (ticket checkout and ticket vouchers) with the redemptions in Voucher Captain: state, amount and refunds. %d Pass Captain orders checked; only differences are listed, nothing is changed.',
+							(int) $result['checked'],
+							'voucher-captain'
+						),
+						(int) $result['checked']
+					)
+				);
 				?>
 			</p>
 			<table class="widefat striped">
