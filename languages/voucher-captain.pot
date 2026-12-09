@@ -6,7 +6,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09 03:03+0000\n"
+"POT-Creation-Date: 2026-12-09 03:07+0000\n"
 "X-Domain: voucher-captain\n"
 
 #. Plugin Name of the plugin
@@ -257,7 +257,7 @@ msgstr ""
 msgid "A redemption key, a refund key and a positive amount are required."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:419 src/API/V1/RedemptionService.php:595 src/API/V1/RedemptionService.php:643 src/API/V1/RedemptionService.php:962 src/API/V1/RestController.php:355
+#: src/API/V1/RedemptionService.php:419 src/API/V1/RedemptionService.php:595 src/API/V1/RedemptionService.php:643 src/API/V1/RedemptionService.php:963 src/API/V1/RestController.php:355
 msgid "No redemption exists for this key."
 msgstr ""
 
@@ -287,7 +287,7 @@ msgstr ""
 msgid "This reservation has expired or was cancelled. Please redeem the voucher again."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:696 src/API/V1/RedemptionService.php:799 src/Coupons/CartCoupons.php:69 src/Downloads.php:646
+#: src/API/V1/RedemptionService.php:696 src/API/V1/RedemptionService.php:800 src/Coupons/CartCoupons.php:69 src/Downloads.php:646
 msgid "This voucher has been cancelled."
 msgstr ""
 
@@ -295,59 +295,59 @@ msgstr ""
 msgid "expired"
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:786 src/Tickets.php:500
+#: src/API/V1/RedemptionService.php:787 src/Tickets.php:500
 msgid "Store credit can only be used in the shop."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:789 src/Tickets.php:1066
+#: src/API/V1/RedemptionService.php:790 src/Tickets.php:1066
 msgid "Tickets are checked in at the entrance and cannot be redeemed here."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:792 src/API/V1/RedemptionService.php:795
+#: src/API/V1/RedemptionService.php:793 src/API/V1/RedemptionService.php:796
 msgid "This voucher can only be used in the shop."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:801 src/Coupons/CartCoupons.php:364
+#: src/API/V1/RedemptionService.php:802 src/Coupons/CartCoupons.php:364
 msgid "This voucher is not active yet."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:803 src/API/V1/RedemptionService.php:809 src/Compat/PassCaptain/Exchange.php:125 src/Coupons/CartCoupons.php:76
+#: src/API/V1/RedemptionService.php:804 src/API/V1/RedemptionService.php:810 src/Compat/PassCaptain/Exchange.php:125 src/Coupons/CartCoupons.php:76
 msgid "This voucher is currently being redeemed. Please try again in a few minutes."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:805 src/API/V1/RedemptionService.php:816
+#: src/API/V1/RedemptionService.php:806 src/API/V1/RedemptionService.php:817
 msgid "This voucher has already been redeemed."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:812 src/Coupons/CartCoupons.php:374
+#: src/API/V1/RedemptionService.php:813 src/Coupons/CartCoupons.php:374
 msgid "This voucher has expired."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:819
+#: src/API/V1/RedemptionService.php:820
 msgid "The remaining voucher balance is not sufficient."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:828
+#: src/API/V1/RedemptionService.php:829
 msgid "This voucher cannot be redeemed right now. Please contact the shop."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:842
+#: src/API/V1/RedemptionService.php:843
 msgid "This voucher is not valid for your account."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:865
+#: src/API/V1/RedemptionService.php:866
 msgid "This voucher cannot be used for this purpose."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:877
+#: src/API/V1/RedemptionService.php:878
 msgid "The selected offer is currently not available."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:966
+#: src/API/V1/RedemptionService.php:967
 msgid "This redemption belongs to another user."
 msgstr ""
 
-#: src/API/V1/RedemptionService.php:1057
+#: src/API/V1/RedemptionService.php:1058
 msgid "The voucher could not be redeemed right now. Please try again."
 msgstr ""
 
