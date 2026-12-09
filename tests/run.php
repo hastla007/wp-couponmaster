@@ -1774,7 +1774,7 @@ $GLOBALS['wpdb']->answers = array(
 	},
 	'/^SHOW INDEX FROM wp_vcap_events$/' => array( 'PRIMARY', 'voucher_ledger', 'voucher_order', 'actor_email_hash', 'event' ),
 	'/^SHOW INDEX FROM/'            => static function ( $q ) {
-		return array( 'PRIMARY', 'code', 'token', 'order_item_slot', 'order_id', 'coupon_id', 'status_expires', 'status_updated', 'expires_at', 'delivery_due', 'product_id', 'recipient_email', 'buyer_email', 'user_type', 'voucher_number', 'batch_free', 'batch_used', 'redemption_key', 'voucher_id', 'user_id', 'state_expires', 'campaign_customer', 'order_campaign', 'kind_created', 'claimed_at' );
+		return array( 'PRIMARY', 'code', 'token', 'order_item_slot', 'order_id', 'coupon_id', 'status_expires', 'status_updated', 'expires_at', 'delivery_due', 'product_id', 'recipient_email', 'buyer_email', 'user_type', 'voucher_number', 'created_at', 'batch_free', 'batch_used', 'redemption_key', 'voucher_id', 'user_id', 'state_expires', 'campaign_customer', 'order_campaign', 'kind_created', 'claimed_at' );
 	},
 	'/information_schema/'          => 'InnoDB',
 );
@@ -7981,7 +7981,7 @@ check(
 	'SET-VC-13: storage – column voucher_number (varchar 64, indexed) of schema 1.9.0; Voucher::to_row() never writes it (a save cannot clear a number, works before the column exists), from_row() reads it; Issuer gives the number in create_voucher() after the coupon and in issue_standalone() (imports, admin issues)',
 	! array_key_exists( 'voucher_number', $vn_row ) && '2026-00007' === $vn_back->voucher_number
 		&& '1.9.0' === VCAP\Install::VOUCHER_NUMBER_VERSION && str_contains( $vn_install, "voucher_number varchar(64) NOT NULL DEFAULT ''" ) && str_contains( $vn_install, 'KEY voucher_number (voucher_number)' )
-		&& str_contains( (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' ), "define( 'VCAP_DB_VERSION', '1.9.0' )" )
+		&& preg_match( "/define\\( 'VCAP_DB_VERSION', '([0-9.]+)' \\)/", (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' ), $vn_dbv ) && version_compare( $vn_dbv[1], '1.9.0', '>=' )
 		&& 2 === substr_count( $vn_issuer, 'VoucherNumber::assign( $voucher );' )
 		&& strpos( $vn_issuer, 'VoucherNumber::assign( $voucher );' ) > strpos( $vn_issuer, '$this->coupons->set_coupon_enabled( $voucher, false );' )
 		&& strpos( (string) file_get_contents( VCAP_PATH . 'src/Admin/CardImport.php' ), 'issue_standalone( $args )' ) > 0
@@ -8229,6 +8229,122 @@ $GLOBALS['wpdb']              = $vc13_saved_wpdb;
 $GLOBALS['vcap_test_filters'] = $vc13_saved_filters;
 $GLOBALS['vcap_test_options'] = $vc13_saved_opts;
 VCAP\Db::reset();
+
+// DEC C
+// DEC-D3-1: deleting the free codes of a batch removes their PINs in batches of 500, after the pool rows.
+if ( ! function_exists( 'wp_cache_delete_multiple' ) ) {
+	function wp_cache_delete_multiple( array $keys, $group = '' ) {
+		$GLOBALS['vcap_test_cache_deleted'][] = array( $group, $keys );
+		return array_fill_keys( $keys, true );
+	}
+}
+$decc_saved_wpdb = $GLOBALS['wpdb'] ?? null;
+$decc_saved_opts = $GLOBALS['vcap_test_options'] ?? array();
+$GLOBALS['vcap_test_cache_deleted'] = array();
+$decc_codes = array();
+for ( $decc_i = 0; $decc_i < 1203; $decc_i++ ) {
+	$decc_codes[] = sprintf( 'Card-%04d', $decc_i );
+}
+$GLOBALS['vcap_test_options'] = array( VCAP\CodeLookup::PINS_OPTION => 'yes' );
+VCAP\CodeLookup::store_pin_hash( 'Card-0001', 'h1' );
+VCAP\CodeLookup::store_pin_hash( 'Card-0005', 'h5' );
+$decc_names = array_values( array_filter( array_keys( $GLOBALS['vcap_test_options'] ), static fn( $k ) => str_starts_with( (string) $k, VCAP\CodeLookup::PIN_PREFIX ) ) );
+$GLOBALS['wpdb']          = new VCAP_Test_Wpdb();
+$GLOBALS['wpdb']->answers = array(
+	"/^SELECT code FROM wp_vcap_code_pool WHERE batch = 'B1' AND used_at IS NULL/" => $decc_codes,
+	'/^DELETE FROM wp_vcap_code_pool /'                                            => 1202,
+	// Card-0005 was claimed between the select and the delete: it stays in the pool.
+	'/^SELECT code FROM wp_vcap_code_pool WHERE code IN /'                         => static fn( $q ) => str_contains( $q, "'Card-0005'" ) ? array( 'Card-0005' ) : array(),
+	'/^DELETE FROM wp_options WHERE option_name IN /'                              => static fn( $q ) => substr_count( $q, "'vcap_pin_" ),
+);
+$decc_deleted = ( new VCAP\CodePool() )->delete_free( 'B1' );
+$decc_log     = $GLOBALS['wpdb']->log;
+$decc_kinds   = array_map( static fn( $q ) => preg_match( '/^DELETE FROM wp_options/', $q ) ? 'opt' : ( preg_match( '/^DELETE FROM wp_vcap_code_pool/', $q ) ? 'pool' : ( str_contains( $q, 'code IN' ) ? 'kept' : 'select' ) ), $decc_log );
+$decc_optq    = array_values( preg_grep( '/^DELETE FROM wp_options/', $decc_log ) );
+$decc_all     = implode( "\n", $decc_optq );
+check(
+	'DEC-D3-1: delete_free() selects the free codes, deletes the pool rows first, then the PINs in batches of 500 (one option_name IN (…) DELETE each)',
+	1202 === $decc_deleted && array( 'select', 'pool', 'kept', 'opt', 'kept', 'opt', 'kept', 'opt' ) === $decc_kinds
+		&& 3 === count( $decc_optq ) && 499 === substr_count( $decc_optq[0], "'vcap_pin_" ) && 500 === substr_count( $decc_optq[1], "'vcap_pin_" ) && 203 === substr_count( $decc_optq[2], "'vcap_pin_" ),
+	(string) wp_json_encode( $decc_kinds )
+);
+check(
+	'DEC-D3-1: the option names are those of store_pin_hash(); a code claimed meanwhile keeps its PIN; the options cache of the deleted names is cleared',
+	2 === count( $decc_names ) && str_contains( $decc_all, "'" . $decc_names[0] . "'" ) && ! str_contains( $decc_all, "'" . $decc_names[1] . "'" )
+		&& 3 === count( $GLOBALS['vcap_test_cache_deleted'] ) && 'options' === $GLOBALS['vcap_test_cache_deleted'][0][0] && in_array( $decc_names[0], $GLOBALS['vcap_test_cache_deleted'][0][1], true )
+		&& 1202 === array_sum( array_map( static fn( $c ) => count( $c[1] ), $GLOBALS['vcap_test_cache_deleted'] ) ),
+	(string) wp_json_encode( $decc_names )
+);
+// A failed pool DELETE leaves every code in the pool: no PIN goes.
+$GLOBALS['wpdb']->log     = array();
+$GLOBALS['wpdb']->answers = array(
+	"/^SELECT code FROM wp_vcap_code_pool WHERE batch = 'B1' AND used_at IS NULL/" => array( 'Card-0001', 'Card-0002' ),
+	'/^DELETE FROM wp_vcap_code_pool /'                                            => false,
+	'/^SELECT code FROM wp_vcap_code_pool WHERE code IN /'                         => array( 'Card-0001', 'Card-0002' ),
+);
+$decc_failed   = ( new VCAP\CodePool() )->delete_free( 'B1' );
+$decc_fail_opt = preg_grep( '/^DELETE FROM wp_options/', $GLOBALS['wpdb']->log );
+$GLOBALS['wpdb']->log         = array();
+$GLOBALS['vcap_test_options'] = array();
+( new VCAP\CodePool() )->delete_free( 'B1' );
+check(
+	'DEC-D3-1: a failed pool delete removes no PIN (codes stay with their PINs); without PINs in use only the pool rows are deleted',
+	0 === $decc_failed && array() === $decc_fail_opt && 1 === count( $GLOBALS['wpdb']->log ) && str_starts_with( (string) $GLOBALS['wpdb']->log[0], 'DELETE FROM wp_vcap_code_pool ' ),
+	(string) wp_json_encode( $GLOBALS['wpdb']->log )
+);
+
+// DEC-D3-2: the voucher index created_at, added to existing sites by the schema step of 1.10.0.
+$decc_schema = ( new ReflectionMethod( VCAP\Install::class, 'schema' ) )->invoke( null );
+preg_match_all( '/(UNIQUE )?KEY ([a-z_]+) \(/', (string) $decc_schema['vouchers'], $decc_keys );
+preg_match( "/define\\( 'VCAP_DB_VERSION', '([0-9.]+)' \\)/", (string) file_get_contents( VCAP_PATH . 'voucher-captain.php' ), $decc_db );
+check(
+	'DEC-D3-2: the voucher schema has KEY created_at (created_at), verify_schema() checks it and VCAP_DB_VERSION is above 1.9.0 so existing sites run the schema step (dbDelta adds it)',
+	str_contains( (string) $decc_schema['vouchers'], 'KEY created_at (created_at)' ) && in_array( 'created_at', $decc_keys[2], true )
+		&& isset( $decc_db[1] ) && version_compare( $decc_db[1], '1.10.0', '>=' ) && version_compare( VCAP\Install::VOUCHER_NUMBER_VERSION, $decc_db[1], '<' ),
+	$decc_db[1] ?? ''
+);
+$GLOBALS['wpdb']              = $decc_saved_wpdb;
+$GLOBALS['vcap_test_options'] = $decc_saved_opts;
+VCAP\CodeLookup::forget_pins();
+
+// DEC-D3-3: the history reads the reversal flag only for redemptions without an order.
+$decc_card             = new Voucher();
+$decc_card->id         = 7;
+$decc_card->usage_mode = 'balance';
+$decc_card->status     = Voucher::STATUS_ACTIVE;
+$decc_rows             = array();
+for ( $decc_i = 1; $decc_i <= 50; $decc_i++ ) {
+	// Every 10th row a counter redemption, every other 5th a shop order redemption, the rest other events.
+	$decc_rows[] = $ev( 9000 + $decc_i, 0 === $decc_i % 5 ? 'redeemed' : 'adjusted', 10.0, 0 === $decc_i % 10 ? 0 : 77, 3 );
+}
+$decc_rows[]              = $ev( 9100, 'redeemed', 10.0, 0, 3, '2026-01-01 10:00:00', 0.0 );
+$decc_other               = $ev( 9101, 'redeemed', 10.0, 0, 3 );
+$decc_other['voucher_id'] = 8;
+$decc_rows[]              = $decc_other;
+$GLOBALS['vcap_test_options']['vcap_reversal_9020'] = 'done';
+$decc_equal      = true;
+$decc_reversible = array();
+foreach ( $decc_rows as $decc_e ) {
+	foreach ( array( false, true ) as $decc_flag ) {
+		$decc_full  = '' === Tickets::reversal_refusal( $decc_e, $decc_card, 3, true, $now, $decc_flag );
+		$decc_lazy  = Tickets::reversal_flag_matters( $decc_e, $decc_card ) && '' === Tickets::reversal_refusal( $decc_e, $decc_card, 3, true, $now, $decc_flag );
+		$decc_equal = $decc_equal && $decc_full === $decc_lazy;
+	}
+}
+$GLOBALS['vcap_test_option_reads'] = array();
+foreach ( $decc_rows as $decc_e ) {
+	if ( Tickets::reversal_flag_matters( $decc_e, $decc_card ) && '' === Tickets::reversal_refusal( $decc_e, $decc_card, 3, true, $now, Tickets::is_reversed( (int) $decc_e['id'] ) ) ) {
+		$decc_reversible[] = (int) $decc_e['id'];
+	}
+}
+$decc_reads = array_filter( array_keys( $GLOBALS['vcap_test_option_reads'] ), static fn( $k ) => str_starts_with( (string) $k, 'vcap_reversal_' ) );
+unset( $GLOBALS['vcap_test_options']['vcap_reversal_9020'] );
+check(
+	'DEC-D3-3: reversal_flag_matters() follows the guard order of reversal_refusal() (same result for every row and flag); 50 history rows read the flag only for the 5 redemptions without an order',
+	$decc_equal && 5 === count( $decc_reads ) && array( 9010, 9030, 9040, 9050 ) === $decc_reversible
+		&& str_contains( (string) file_get_contents( VCAP_PATH . 'src/Admin/VoucherAdmin.php' ), "\$reversible = \\VCAP\\Tickets::reversal_flag_matters( \$e, \$v ) && '' === \\VCAP\\Tickets::reversal_refusal(" ),
+	(string) wp_json_encode( array( array_values( $decc_reads ), $decc_reversible ) )
+);
 
 echo "\n$passed passed, $failed failed. Output: $out\n";
 exit( $failed ? 1 : 0 );

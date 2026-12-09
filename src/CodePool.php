@@ -171,16 +171,25 @@ final class CodePool {
 		);
 	}
 
+	/**
+	 * Deletes the free codes of a batch. M12-99: their PINs go with them – DEC-D3-1: gathered (CodeLookup::
+	 * delete_pin_hashes(), one DELETE per 500 codes) and only after the pool rows, so a request that stops
+	 * half-way never leaves a free code without its PIN (at worst orphaned PIN options remain). A code claimed
+	 * between the select and the delete stays in the pool and keeps its PIN.
+	 */
 	public function delete_free( string $batch ): int {
 		global $wpdb;
 		ProductChecks::flush();
 		ProductChecks::batch_touched( $batch );
-		if ( CodeLookup::pins_in_use() ) {
-			// M12-99: the PINs of the deleted codes go with them.
-			foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT code FROM {$this->table()} WHERE batch = %s AND used_at IS NULL", $batch ) ) as $code ) { // phpcs:ignore
-				CodeLookup::store_pin_hash( (string) $code, '' );
-			}
+		$codes = CodeLookup::pins_in_use()
+			? array_map( 'strval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT code FROM {$this->table()} WHERE batch = %s AND used_at IS NULL", $batch ) ) ) // phpcs:ignore
+			: array();
+		$deleted = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$this->table()} WHERE batch = %s AND used_at IS NULL", $batch ) ); // phpcs:ignore
+		foreach ( array_chunk( $codes, CodeLookup::PIN_DELETE_CHUNK ) as $chunk ) {
+			$in   = implode( ', ', array_fill( 0, count( $chunk ), '%s' ) );
+			$kept = array_map( 'strval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT code FROM {$this->table()} WHERE code IN ({$in})", $chunk ) ) ); // phpcs:ignore
+			CodeLookup::delete_pin_hashes( array_diff( $chunk, $kept ) );
 		}
-		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$this->table()} WHERE batch = %s AND used_at IS NULL", $batch ) ); // phpcs:ignore
+		return $deleted;
 	}
 }

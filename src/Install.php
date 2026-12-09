@@ -75,6 +75,7 @@ final class Install {
 		'1.7.0' => 'migrate_1_7_0',
 		'1.8.0' => 'migrate_1_8_0',
 		'1.9.0' => 'migrate_1_9_0',
+		// 1.10.0 (DEC-D3-2): only the voucher index created_at (reports by date), added by the schema step; no data.
 	);
 	/**
 	 * Schema version of the counter tables (B12 promotion use counters, B16 rate limit counters and scanner
@@ -1412,7 +1413,8 @@ final class Install {
 					KEY recipient_email (recipient_email(100)),
 					KEY buyer_email (buyer_email(100)),
 					KEY user_type (user_id,type),
-					KEY voucher_number (voucher_number)
+					KEY voucher_number (voucher_number),
+					KEY created_at (created_at)
 				) ENGINE=InnoDB $collate;",
 			'events' => "CREATE TABLE {$t['events']} (
 					id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

@@ -350,6 +350,9 @@ foreach ( $vc11_keep as $vc11_opt => $vc11_val ) {
 	false === $vc11_val ? delete_option( $vc11_opt ) : update_option( $vc11_opt, $vc11_val );
 }
 
+// DEC-D3-2: schema 1.10.0 adds the voucher index created_at (reports overview by period).
+vcap_inst_assert( (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $tables['vouchers'], 'created_at' ) ) && array() === VCAP\Install::verify_schema(), 'DEC-D3-2: the voucher table has the index created_at and the schema verifies complete' );
+
 // SET-VC-13: sequential voucher numbers with the real database – schema 1.9.0 column, numbers for issue_standalone()
 // (admin issue, import), and no number twice while a second connection increments the same counter in between.
 $vc13_keep = array();

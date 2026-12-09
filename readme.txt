@@ -79,6 +79,7 @@ On the same site (no external transfer): with Pass Captain active, ticket exchan
 == Changelog ==
 
 = 1.3.0 =
+* Changed (performance): deleting the unused codes of a batch removes their PINs in groups of 500 and only after the codes; the reports overview uses the new voucher index created_at (database schema 1.10.0); the voucher history reads the cancellation state only for redemptions without an order.
 * Changed: tested up to WordPress 7.2 (CI installs WordPress 7.2).
 * Security: every settings register entry names the right needed to see its value outside its own page ("cap", default manage_woocommerce); export and backup downloads, import, reset and the change log respect it, WP-CLI may always (contract 1.11.0).
 * Fixed (final review of the 1.3.0 settings): a shortfall hold of the plugin never books balances back, also with "On hold" as a book-back status; voucher numbers are never given twice when "Start again at 1" changes; the retention cleanup leaves vouchers alone that still count (never expire, grace period); the staff extension limit counts from the original expiry date for all steps together; the grace period ends on a calendar day of the shop time zone; locked settings stay unchanged in WP-CLI, the setup checklist and the table fields; settings exports of older values and of add-on maps can be imported again; legal links keep percent-encoded characters; the DATEV document field 2 keeps the end of a voucher number; the automatic CSV separator follows the chosen decimal sign; an add-on settings row labels its input; smaller text and accessibility fixes.
@@ -290,7 +291,7 @@ On the same site (no external transfer): with Pass Captain active, ticket exchan
 == Upgrade Notice ==
 
 = 1.3.0 =
-Requires PHP 8.5, WordPress 7.0 and WooCommerce 11.2.2 or newer (was PHP 8.1, WordPress 6.4, WooCommerce 8.9); MySQL 9.7 / MariaDB 12.3 recommended. Adds read functions and voucher commands for add-ons and automations (contract 1.3.0; the commands are off by default). From 1.1.x the database is updated to version 1.9.0 – back up first.
+Requires PHP 8.5, WordPress 7.0 and WooCommerce 11.2.2 or newer (was PHP 8.1, WordPress 6.4, WooCommerce 8.9); MySQL 9.7 / MariaDB 12.3 recommended. Adds read functions and voucher commands for add-ons and automations (contract 1.3.0; the commands are off by default). From 1.1.x the database is updated to version 1.10.0 – back up first.
 
 = 1.2.0 =
 Requires PHP 8.5, WordPress 7.0 and WooCommerce 11.2.2 or newer (was PHP 8.1, WordPress 6.4, WooCommerce 8.9); MySQL 9.7 / MariaDB 12.3 recommended. All features stay free. The database is updated to version 1.8.0 – back up first. Existing shops keep how multi-purpose vouchers are booked; new installations book them as a payment after tax. Connectors: customers can no longer refund a completed redemption over the REST API (filter `vcap_customer_may_refund_redemption` to allow it).

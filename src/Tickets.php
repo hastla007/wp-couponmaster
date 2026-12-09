@@ -1355,6 +1355,15 @@ final class Tickets {
 		}
 	}
 
+	/**
+	 * DEC-D3-3: whether the reversal flag (is_reversed(), an option read) can change reversal_refusal() for an
+	 * event: only a redemption of this voucher without an order – the guards before the flag. Lets the history
+	 * read the flag only for those rows.
+	 */
+	public static function reversal_flag_matters( ?array $event, Voucher $voucher ): bool {
+		return ! in_array( self::reversal_refusal( $event, $voucher, 0, true, 0, false ), array( 'not_found', 'order' ), true );
+	}
+
 	/** Whether a redemption (history event id) was cancelled already. */
 	public static function is_reversed( int $event_id ): bool {
 		return '' !== (string) get_option( 'vcap_reversal_' . $event_id, '' );
