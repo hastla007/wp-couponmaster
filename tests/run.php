@@ -8287,5 +8287,9 @@ check( 'DEC-D2-1: CONNECTORS.md and API.md name the source "workflow" of vcap_vo
 
 check( 'DEC-D2-2: vcap_voucher_redeemed is documented for every channel (shop, counter, external), not only the redemption API', str_contains( $decb_doc( 'docs/HOOKS.md' ), 'Fires once per completed redemption, whatever the channel' ) && ! str_contains( $decb_doc( 'docs/HOOKS.md' ), 'Fires once when an external redemption is completed' ) && str_contains( $decb_doc( 'API.md' ), '| Every completed redemption (after COMMIT), whatever the channel' ) );
 
+$decb_sm = $decb_doc( 'STATE_MACHINE.md' );
+check( 'DEC-D2-3: STATE_MACHINE.md names the real transitions (expired → active by extend_validity(), void → active/redeemed by restore_status()/reactivate(), redeemed → expired, api_refunded) and they are in the code', str_contains( $decb_sm, 'TopUp::extend_validity()' ) && str_contains( $decb_sm, 'Issuer::restore_status()' ) && str_contains( $decb_sm, 'vcap_command_reactivate()' ) && str_contains( $decb_sm, '→ `expired` bei derselben Rückbuchung' ) && str_contains( $decb_sm, '| `api_refunded` |' ) && ! str_contains( $decb_sm, 'nur durch Bearbeitung im Admin änderbar' )
+	&& str_contains( $vcap_source( 'VCAP\\TopUp', 'extend_validity' ), 'Voucher::STATUS_ACTIVE' ) && str_contains( $vcap_source( 'VCAP\\Issuer', 'restore_status' ), 'Voucher::STATUS_REDEEMED : Voucher::STATUS_ACTIVE' ) && str_contains( $vcap_source( 'VCAP\\API\\V1\\RedemptionService', 'refund' ), "'api_refunded'" ) );
+
 echo "\n$passed passed, $failed failed. Output: $out\n";
 exit( $failed ? 1 : 0 );
