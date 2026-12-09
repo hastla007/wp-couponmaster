@@ -6,7 +6,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-30 15:30+0000\n"
+"POT-Creation-Date: 2026-12-08 18:18+0000\n"
 "X-Domain: voucher-captain\n"
 
 #. Plugin Name of the plugin
@@ -418,7 +418,7 @@ msgid "%1$s \"%2$s\" was not saved: enter month and day as MMDD, e.g. 0101 for 1
 msgstr ""
 
 #. translators: 1: option name, 2: what is expected
-#: src/AccountingExport.php:108 src/SettingsTransfer.php:346
+#: src/AccountingExport.php:108 src/SettingsTransfer.php:360
 #, php-format
 msgid "%1$s: invalid value, expected %2$s."
 msgstr ""
@@ -657,15 +657,15 @@ msgstr ""
 msgid "Code format"
 msgstr ""
 
-#: src/Admin/CampaignAdmin.php:140 src/Settings.php:1218 src/Settings.php:1304
+#: src/Admin/CampaignAdmin.php:140 src/Settings.php:1239 src/Settings.php:1325
 msgid "Prefix"
 msgstr ""
 
-#: src/Admin/CampaignAdmin.php:141 src/ProductSettings.php:521 src/Settings.php:1236
+#: src/Admin/CampaignAdmin.php:141 src/ProductSettings.php:521 src/Settings.php:1257
 msgid "Random part length"
 msgstr ""
 
-#: src/Admin/CampaignAdmin.php:142 src/Settings.php:1227
+#: src/Admin/CampaignAdmin.php:142 src/Settings.php:1248
 msgid "Suffix"
 msgstr ""
 
@@ -841,7 +841,7 @@ msgstr ""
 msgid "The file could not be read:"
 msgstr ""
 
-#: src/Admin/CountryProfilesAdmin.php:60 src/SettingsLog.php:448
+#: src/Admin/CountryProfilesAdmin.php:60 src/SettingsLog.php:465
 msgid "Country profile"
 msgstr ""
 
@@ -881,7 +881,7 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
-#: src/Admin/CountryProfilesAdmin.php:152 src/Admin/SettingsTools.php:275 src/Admin/SettingsTools.php:324 src/Admin/SettingsTools.php:356 src/SettingsLog.php:398
+#: src/Admin/CountryProfilesAdmin.php:152 src/Admin/SettingsTools.php:275 src/Admin/SettingsTools.php:324 src/Admin/SettingsTools.php:356 src/SettingsLog.php:415
 msgid "Setting"
 msgstr ""
 
@@ -1965,7 +1965,7 @@ msgstr ""
 msgid "Of which free of charge"
 msgstr ""
 
-#: src/Admin/ReportsAdmin.php:263 src/Settings.php:1136
+#: src/Admin/ReportsAdmin.php:263 src/Settings.php:1157
 msgid "Expired vouchers"
 msgstr ""
 
@@ -2655,70 +2655,70 @@ msgstr ""
 msgid "User"
 msgstr ""
 
-#: src/Admin/SettingsTools.php:356 src/SettingsLog.php:406
+#: src/Admin/SettingsTools.php:356 src/SettingsLog.php:423
 msgid "To"
 msgstr ""
 
-#: src/Admin/SettingsTools.php:356 src/SettingsLog.php:410
+#: src/Admin/SettingsTools.php:356 src/SettingsLog.php:427
 msgid "Source"
 msgstr ""
 
-#: src/Admin/SettingsTools.php:429
+#: src/Admin/SettingsTools.php:430
 msgid "This backup no longer exists."
 msgstr ""
 
-#: src/Admin/SettingsTools.php:440
+#: src/Admin/SettingsTools.php:441
 msgid "Please choose a settings file (JSON) to import."
 msgstr ""
 
-#: src/Admin/SettingsTools.php:443 src/SettingsTransfer.php:174
+#: src/Admin/SettingsTools.php:444 src/SettingsTransfer.php:182
 msgid "The file is too large for a settings export."
 msgstr ""
 
 #. translators: %s: reasons
-#: src/Admin/SettingsTools.php:449 src/Admin/SettingsTools.php:470
+#: src/Admin/SettingsTools.php:450 src/Admin/SettingsTools.php:471
 #, php-format
 msgid "The file was not imported, nothing was changed: %s"
 msgstr ""
 
-#: src/Admin/SettingsTools.php:464
+#: src/Admin/SettingsTools.php:465
 msgid "The import preview has expired. Please upload the file again."
 msgstr ""
 
 #. translators: %d: number of settings
-#: src/Admin/SettingsTools.php:473
+#: src/Admin/SettingsTools.php:474
 #, php-format
 msgid "%d setting imported. A backup of the previous settings was saved."
 msgid_plural "%d settings imported. A backup of the previous settings was saved."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/SettingsTools.php:502
+#: src/Admin/SettingsTools.php:503
 msgid "Import cancelled, nothing was changed."
 msgstr ""
 
-#: src/Admin/SettingsTools.php:510
+#: src/Admin/SettingsTools.php:511
 msgid "Please choose what to reset."
 msgstr ""
 
-#: src/Admin/SettingsTools.php:521
+#: src/Admin/SettingsTools.php:522
 msgid "Reset cancelled, nothing was changed."
 msgstr ""
 
-#: src/Admin/SettingsTools.php:532
+#: src/Admin/SettingsTools.php:533
 msgid "The reset preview has expired. Please choose the section and show the changes again."
 msgstr ""
 
-#: src/Admin/SettingsTools.php:535
+#: src/Admin/SettingsTools.php:536
 msgid "Nothing was reset: please tick the confirmation first."
 msgstr ""
 
-#: src/Admin/SettingsTools.php:541
+#: src/Admin/SettingsTools.php:542
 msgid "Nothing was reset: every setting already has its default."
 msgstr ""
 
 #. translators: %d: number of settings
-#: src/Admin/SettingsTools.php:544
+#: src/Admin/SettingsTools.php:545
 #, php-format
 msgid "%d setting reset to its default. A backup of the previous settings was saved (see \"Automatic backups\")."
 msgid_plural "%d settings reset to their defaults. A backup of the previous settings was saved (see \"Automatic backups\")."
@@ -2749,7 +2749,7 @@ msgstr ""
 msgid "You cannot add store credit to your own account. Ask a shop manager. Nothing was changed."
 msgstr ""
 
-#: src/Admin/StoreCreditAdmin.php:70 src/Privacy.php:169 src/Settings.php:1401 src/StoreCredit.php:608 src/Voucher.php:85
+#: src/Admin/StoreCreditAdmin.php:70 src/Privacy.php:169 src/Settings.php:1422 src/StoreCredit.php:608 src/Voucher.php:85
 msgid "Store credit"
 msgstr ""
 
@@ -3911,7 +3911,7 @@ msgstr ""
 msgid "Check-ins: %1$d / %2$d"
 msgstr ""
 
-#: src/Admin/VouchersListTable.php:240 src/Settings.php:1327
+#: src/Admin/VouchersListTable.php:240 src/Settings.php:1348
 msgid "Never"
 msgstr ""
 
@@ -3981,7 +3981,7 @@ msgstr ""
 msgid "No further codes could be saved."
 msgstr ""
 
-#: src/Campaigns.php:229 src/ProductSettings.php:279 src/Settings.php:1597
+#: src/Campaigns.php:229 src/ProductSettings.php:279 src/Settings.php:1618
 msgid "Discount type"
 msgstr ""
 
@@ -5047,7 +5047,7 @@ msgstr ""
 msgid "One till or branch per row; empty rows are ignored, clear the name to remove a till. When the list has an active till, the scanner offers the active ones instead of a free text field, and a staff member can be fixed to one on their user profile. The identifier is a short key for other systems (filled from the name when empty). The scanner works online only: without a connection nothing is booked (on purpose – an offline scanner could redeem the same code twice)."
 msgstr ""
 
-#: src/CounterLocations.php:302 src/Settings.php:1756
+#: src/CounterLocations.php:302 src/Settings.php:1777
 msgid "Tills and branches"
 msgstr ""
 
@@ -5103,19 +5103,19 @@ msgstr ""
 msgid "Statutory validity per country: row %s"
 msgstr ""
 
-#: src/CountryProfiles.php:171 src/Settings.php:1743
+#: src/CountryProfiles.php:171 src/Settings.php:1764
 msgid "Receipt no. required"
 msgstr ""
 
-#: src/CountryProfiles.php:173 src/Settings.php:832
+#: src/CountryProfiles.php:173 src/Settings.php:853
 msgid "Anonymise recipient data after (days)"
 msgstr ""
 
-#: src/CountryProfiles.php:175 src/Settings.php:448
+#: src/CountryProfiles.php:175 src/Settings.php:469
 msgid "Date format"
 msgstr ""
 
-#: src/CountryProfiles.php:177 src/Settings.php:1454
+#: src/CountryProfiles.php:177 src/Settings.php:1475
 msgid "Link parameter"
 msgstr ""
 
@@ -5147,15 +5147,15 @@ msgstr[1] ""
 msgid "to the end of the year"
 msgstr ""
 
-#: src/CountryProfiles.php:209 src/Settings.php:1746
+#: src/CountryProfiles.php:209 src/Settings.php:1767
 msgid "Automatic (required for shops based in Germany or Austria)"
 msgstr ""
 
-#: src/CountryProfiles.php:210 src/Fields.php:1390 src/Settings.php:1747
+#: src/CountryProfiles.php:210 src/Fields.php:1390 src/Settings.php:1768
 msgid "Required"
 msgstr ""
 
-#: src/CountryProfiles.php:211 src/Settings.php:1748
+#: src/CountryProfiles.php:211 src/Settings.php:1769
 msgid "Optional"
 msgstr ""
 
@@ -5639,7 +5639,7 @@ msgstr ""
 msgid "Choose your amount"
 msgstr ""
 
-#: src/CustomCss.php:72 src/Settings.php:567 src/Settings.php:573
+#: src/CustomCss.php:72 src/Settings.php:588 src/Settings.php:594
 msgid "Additional CSS"
 msgstr ""
 
@@ -5879,7 +5879,7 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
-#: src/Diagnostics.php:107 src/Settings.php:784
+#: src/Diagnostics.php:107 src/Settings.php:805
 msgid "Verbose log"
 msgstr ""
 
@@ -5887,7 +5887,7 @@ msgstr ""
 msgid "On"
 msgstr ""
 
-#: src/Diagnostics.php:112 src/Settings.php:1357
+#: src/Diagnostics.php:112 src/Settings.php:1378
 msgid "Multi-purpose vouchers as payment"
 msgstr ""
 
@@ -5959,7 +5959,7 @@ msgstr ""
 msgid "Bonus voucher after the order"
 msgstr ""
 
-#: src/Discounts/Admin.php:126 src/Settings.php:1601
+#: src/Discounts/Admin.php:126 src/Settings.php:1622
 msgid "Percentage"
 msgstr ""
 
@@ -6623,7 +6623,7 @@ msgstr ""
 msgid "Email body"
 msgstr ""
 
-#: src/Emails/Branding.php:60 src/Settings.php:540
+#: src/Emails/Branding.php:60 src/Settings.php:561
 msgid "Accent colour"
 msgstr ""
 
@@ -6633,7 +6633,7 @@ msgstr ""
 msgid "%1$s: \"%2$s\" is no colour – enter it as # followed by 3 or 6 hexadecimal digits, e.g. #1f3a4d. The previous value is kept."
 msgstr ""
 
-#: src/Emails/Branding.php:82 src/Settings.php:550
+#: src/Emails/Branding.php:82 src/Settings.php:571
 msgid "Logo"
 msgstr ""
 
@@ -9475,7 +9475,7 @@ msgstr ""
 msgid "Target"
 msgstr ""
 
-#: src/Privacy.php:136 src/Referrals.php:375 src/Referrals.php:598 src/Settings.php:1561 src/Settings.php:1568 src/Shortcodes.php:81
+#: src/Privacy.php:136 src/Referrals.php:375 src/Referrals.php:598 src/Settings.php:1582 src/Settings.php:1589 src/Shortcodes.php:81
 msgid "Refer a friend"
 msgstr ""
 
@@ -9845,7 +9845,7 @@ msgstr ""
 msgid "Sell this product as a PDF voucher, gift card or ticket."
 msgstr ""
 
-#: src/ProductSettings.php:72 src/Settings.php:1096
+#: src/ProductSettings.php:72 src/Settings.php:1117
 msgid "Default template"
 msgstr ""
 
@@ -10455,7 +10455,7 @@ msgstr ""
 msgid "Promotions & refer a friend"
 msgstr ""
 
-#: src/Settings.php:250 src/Settings.php:353
+#: src/Settings.php:250 src/Settings.php:374
 msgid "Delivery & downloads"
 msgstr ""
 
@@ -10463,7 +10463,7 @@ msgstr ""
 msgid "Counter & locations"
 msgstr ""
 
-#: src/Settings.php:253 src/Settings.php:755
+#: src/Settings.php:253 src/Settings.php:776
 msgid "Privacy & advanced"
 msgstr ""
 
@@ -10471,1320 +10471,1326 @@ msgstr ""
 msgid "Integrations (API)"
 msgstr ""
 
-#: src/Settings.php:306
+#: src/Settings.php:327
 msgid "— None —"
 msgstr ""
 
-#: src/Settings.php:357
+#: src/Settings.php:378
 msgid "Attach PDF to emails"
 msgstr ""
 
-#: src/Settings.php:359
+#: src/Settings.php:380
 msgid "Attach the voucher PDF to voucher emails."
 msgstr ""
 
-#: src/Settings.php:365
+#: src/Settings.php:386
 msgid "\"Gift / for me\" choice"
 msgstr ""
 
-#: src/Settings.php:367
+#: src/Settings.php:388
 msgid "On product pages with recipient fields, let the customer choose \"As a gift\" or \"For me\"; \"For me\" hides the recipient fields and sends the voucher to the buyer."
 msgstr ""
 
-#: src/Settings.php:373
+#: src/Settings.php:394
 msgid "Delivery date for new products"
 msgstr ""
 
-#: src/Settings.php:375
+#: src/Settings.php:396
 msgid "New voucher products offer the \"Delivery date\" field by default (existing products keep their fields)."
 msgstr ""
 
-#: src/Settings.php:381
+#: src/Settings.php:402
 msgid "Download link in emails"
 msgstr ""
 
-#: src/Settings.php:383
+#: src/Settings.php:404
 msgid "Include a secure download link in voucher emails."
 msgstr ""
 
-#: src/Settings.php:389
+#: src/Settings.php:410
 msgid "Download link lifetime (days)"
 msgstr ""
 
-#: src/Settings.php:392
+#: src/Settings.php:413
 msgid "Signed links in emails expire after this many days (default 90). Customers get a fresh link in My Account at any time; reissuing a voucher invalidates its old links. 0 = never expire (not recommended)."
 msgstr ""
 
-#: src/Settings.php:398
+#: src/Settings.php:419
 msgid "Delivery hour"
 msgstr ""
 
-#: src/Settings.php:401
+#: src/Settings.php:422
 msgid "Hour of the day (shop time, 0–23) at which vouchers with a delivery date are sent (default 8)."
 msgstr ""
 
-#: src/Settings.php:407
+#: src/Settings.php:428
 msgid "Expiry reminders (days before)"
 msgstr ""
 
-#: src/Settings.php:410
+#: src/Settings.php:431
 msgid "Email the voucher holder this many days before a voucher with remaining value expires. Several reminders are separated by commas, e.g. \"30, 7, 1\"; each one is sent once. 0 = no reminders. The email text is edited under WooCommerce → Settings → Emails."
 msgstr ""
 
-#: src/Settings.php:410
+#: src/Settings.php:431
 msgid "With \"Never expire\" (Settings → General → When the validity ends) no expiry reminders are sent."
 msgstr ""
 
-#: src/Settings.php:416
+#: src/Settings.php:437
 msgid "Order confirmation"
 msgstr ""
 
-#: src/Settings.php:418
+#: src/Settings.php:439
 msgid "Show voucher downloads on the order received page."
 msgstr ""
 
-#: src/Settings.php:424
+#: src/Settings.php:445
 msgid "My Account"
 msgstr ""
 
-#: src/Settings.php:426
+#: src/Settings.php:447
 msgid "Show voucher downloads in the My Account order details."
 msgstr ""
 
-#: src/Settings.php:432
+#: src/Settings.php:453
 msgid "My Account \"Vouchers\" tab"
 msgstr ""
 
-#: src/Settings.php:434
+#: src/Settings.php:455
 msgid "Add a \"Vouchers\" tab listing all purchased vouchers with balance and status."
 msgstr ""
 
-#: src/Settings.php:440
+#: src/Settings.php:461
 msgid "PDF file name"
 msgstr ""
 
-#: src/Settings.php:442
+#: src/Settings.php:463
 msgid "Placeholders are allowed, e.g. {coupon_code}, {order_number}."
 msgstr ""
 
-#: src/Settings.php:450
+#: src/Settings.php:471
 msgid "PHP date format used in PDFs and emails. Leave empty to use the WordPress date format."
 msgstr ""
 
-#: src/Settings.php:456
+#: src/Settings.php:477
 msgid "Bulk orders"
 msgstr ""
 
-#: src/Settings.php:458
+#: src/Settings.php:479
 msgid "Many vouchers of one order line for the same recipient are sent in one email with a list of all codes instead of one email per voucher; the buyer gets one copy per order. Vouchers with different delivery dates are sent separately. The email text is edited under WooCommerce → Settings → Emails → \"Vouchers (bulk order)\"; switching that email off sends every voucher on its own again."
 msgstr ""
 
-#: src/Settings.php:463
+#: src/Settings.php:484
 msgid "One email from (vouchers)"
 msgstr ""
 
-#: src/Settings.php:466
+#: src/Settings.php:487
 msgid "From this many vouchers of the same order line and recipient, due at the same time, they are sent together in one email (default 5). 0 = always one email per voucher."
 msgstr ""
 
-#: src/Settings.php:472
+#: src/Settings.php:493
 msgid "One PDF up to (vouchers)"
 msgstr ""
 
 #. translators: 1: value a new installation stores, 2: value of shops that never saved the setting
-#: src/Settings.php:476
+#: src/Settings.php:497
 #, php-format
 msgid "A bundled email with up to this many vouchers carries one PDF with a page per voucher. New installations start with %1$d; shops installed before that and never saved this field use %2$d. Larger bundles carry no attachment but a download link per voucher and the link to My Account. 0 = never attach a PDF to a bundled email."
 msgstr ""
 
-#: src/Settings.php:483
+#: src/Settings.php:504
 msgid "Customer self-service"
 msgstr ""
 
-#: src/Settings.php:489
+#: src/Settings.php:510
 msgid "Resend from My Account"
 msgstr ""
 
-#: src/Settings.php:491
+#: src/Settings.php:512
 msgid "Buyers may send their delivered vouchers again from My Account (scheduled gifts are never sent early)."
 msgstr ""
 
-#: src/Settings.php:497
+#: src/Settings.php:518
 msgid "Change gifts before delivery"
 msgstr ""
 
-#: src/Settings.php:499
+#: src/Settings.php:520
 msgid "Buyers may correct the recipient email (and, where the product lets them choose it, the delivery date) of a scheduled gift in My Account until it is sent."
 msgstr ""
 
-#: src/Settings.php:505
+#: src/Settings.php:526
 msgid "\"Correct recipient\" link valid for (days)"
 msgstr ""
 
-#: src/Settings.php:508
+#: src/Settings.php:529
 msgid "The order confirmation and the buyer email carry a link with which the buyer – also a guest – corrects a mistyped recipient address of an unused gift. It expires after this many days (default 30, 1–365)."
 msgstr ""
 
-#: src/Settings.php:514
+#: src/Settings.php:535
 msgid "Recipient corrections per voucher"
 msgstr ""
 
-#: src/Settings.php:517
+#: src/Settings.php:538
 msgid "How often the recipient of one voucher can be corrected through that link (default 2, at most 2). 0 = the link is not offered."
 msgstr ""
 
-#: src/Settings.php:523
+#: src/Settings.php:544
 msgid "Printed link valid after expiry (days)"
 msgstr ""
 
-#: src/Settings.php:526
+#: src/Settings.php:547
 msgid "The download link printed on the voucher PDF (QR code) stays valid this many days after the voucher expired (default 30). Vouchers without an expiry date keep the link."
 msgstr ""
 
-#: src/Settings.php:533
+#: src/Settings.php:554
 msgid "Email appearance"
 msgstr ""
 
-#: src/Settings.php:535
+#: src/Settings.php:556
 msgid "Applies to the emails of Voucher Captain only. Empty fields use the WooCommerce email settings (WooCommerce → Settings → Emails)."
 msgstr ""
 
-#: src/Settings.php:544
+#: src/Settings.php:565
 msgid "Colour of the header, buttons and the voucher frame in the voucher emails, e.g. #1f3a4d. Empty = the WooCommerce base colour."
 msgstr ""
 
-#: src/Settings.php:554
+#: src/Settings.php:575
 msgid "Address (URL) of the logo shown at the top of the voucher emails, e.g. from the media library. Empty = the WooCommerce header image."
 msgstr ""
 
-#: src/Settings.php:559
+#: src/Settings.php:580
 msgid "Test email"
 msgstr ""
 
 #. translators: %d: maximum number of characters
-#: src/Settings.php:580
+#: src/Settings.php:601
 #, php-format
 msgid "Printed only on pages with Voucher Captain output (redeem form, balance check, blocks, voucher fields, My Account). Tags, @import, expression() and script addresses are removed; at most %d characters."
 msgstr ""
 
-#: src/Settings.php:590
+#: src/Settings.php:611
 msgid "Physical gift cards"
 msgstr ""
 
-#: src/Settings.php:596
+#: src/Settings.php:617
 msgid "Activate physical cards at"
 msgstr ""
 
-#: src/Settings.php:600
+#: src/Settings.php:621
 msgid "Physical gift cards stay inactive until their order reaches one of these statuses (default: Completed, i.e. shipped). Only paid statuses can be chosen; empty = Completed."
 msgstr ""
 
-#: src/Settings.php:615
+#: src/Settings.php:636
 msgid "External redemptions"
 msgstr ""
 
-#: src/Settings.php:617
+#: src/Settings.php:638
 msgid "Other plugins and apps can redeem vouchers through the PHP service vcap()->redemptions or the REST API /wp-json/vcap/v1/redemptions (see API.md)."
 msgstr ""
 
-#: src/Settings.php:622
+#: src/Settings.php:643
 msgid "Reservation lifetime (minutes)"
 msgstr ""
 
-#: src/Settings.php:625
+#: src/Settings.php:646
 msgid "A reserved voucher that is neither completed nor cancelled within this time is released automatically."
 msgstr ""
 
-#: src/Settings.php:631
+#: src/Settings.php:652
 msgid "Invalid code attempts"
 msgstr ""
 
-#: src/Settings.php:634
+#: src/Settings.php:655
 msgid "Number of invalid codes a user may enter within 15 minutes before further attempts are blocked (default 10, at least 1)."
 msgstr ""
 
-#: src/Settings.php:640
+#: src/Settings.php:661
 msgid "Invalid code attempts of all callers"
 msgstr ""
 
-#: src/Settings.php:643
+#: src/Settings.php:664
 msgid "Invalid codes within 15 minutes across all users of the redemption API (default 300, at least 50). Above it every user's quota shrinks to a fifth, which slows down guessing from many accounts."
 msgstr ""
 
-#: src/Settings.php:649
+#: src/Settings.php:670
 msgid "Pass Captain (tickets)"
 msgstr ""
 
-#: src/Settings.php:656
+#: src/Settings.php:677
 msgid "Workflow Captain"
 msgstr ""
 
-#: src/Settings.php:709
+#: src/Settings.php:730
 msgid "Integration rules"
 msgstr ""
 
-#: src/Settings.php:711
+#: src/Settings.php:732
 msgid "Rules for partner plugins. A rule is shown only while its plugin is active; its saved value is kept."
 msgstr ""
 
-#: src/Settings.php:717
+#: src/Settings.php:738
 msgid "Review request only once per voucher"
 msgstr ""
 
-#: src/Settings.php:718
+#: src/Settings.php:739
 msgid "Only the first confirmed redemption of a voucher is passed on to the review plugin (a gift card used on several visits asks for one review). Off: every confirmed redemption counts."
 msgstr ""
 
-#: src/Settings.php:722
+#: src/Settings.php:743
 msgid "Commission on voucher sales"
 msgstr ""
 
-#: src/Settings.php:723
+#: src/Settings.php:744
 msgid "The partner who brought the buyer earns commission on the sale of a voucher or gift card (Affiliate Captain). Off: voucher products earn no commission."
 msgstr ""
 
-#: src/Settings.php:727
+#: src/Settings.php:748
 msgid "Give the voucher back when tickets are revoked"
 msgstr ""
 
-#: src/Settings.php:728
+#: src/Settings.php:749
 msgid "When Pass Captain revokes or refunds all tickets bought with a voucher (order or event cancelled), the redemption is refunded, the voucher is valid again and the customer is told. Off: the voucher stays redeemed."
 msgstr ""
 
-#: src/Settings.php:732
+#: src/Settings.php:753
 msgid "Vouchers for subscription switches"
 msgstr ""
 
-#: src/Settings.php:733
+#: src/Settings.php:754
 msgid "Switch and resubscribe orders of WooCommerce Subscriptions issue new vouchers. Off (default): the subscription already got its voucher."
 msgstr ""
 
-#: src/Settings.php:759
+#: src/Settings.php:780
 msgid "Public ticket status"
 msgstr ""
 
-#: src/Settings.php:761
+#: src/Settings.php:782
 msgid "When a ticket QR code is opened by someone without scanning rights, show whether the ticket is valid (no personal data)."
 msgstr ""
 
-#: src/Settings.php:767
+#: src/Settings.php:788
 msgid "Holder name in the scanner"
 msgstr ""
 
-#: src/Settings.php:769
+#: src/Settings.php:790
 msgid "Show the name of the buyer or recipient when a code is scanned. Personal tickets always show the name so it can be checked. Order number and original value are only shown to staff who manage vouchers."
 msgstr ""
 
-#: src/Settings.php:775
+#: src/Settings.php:796
 msgid "Subscription renewals"
 msgstr ""
 
-#: src/Settings.php:777
+#: src/Settings.php:798
 msgid "Issue new vouchers for WooCommerce Subscriptions renewal orders."
 msgstr ""
 
 #. translators: %d: hours
-#: src/Settings.php:787
+#: src/Settings.php:808
 #, php-format
 msgid "Write detailed entries about issuing and deliveries to the WooCommerce log (source \"voucher-captain\") for support. Switches itself off after %d hours."
 msgstr ""
 
-#: src/Settings.php:807
+#: src/Settings.php:828
 msgid "Not legally checked: have the period checked for your country."
 msgstr ""
 
 #. translators: %d: smallest allowed value
-#: src/Settings.php:812
+#: src/Settings.php:833
 #, php-format
 msgid "At least %d."
 msgstr ""
 
-#: src/Settings.php:826
+#: src/Settings.php:847
 msgid "Retention"
 msgstr ""
 
-#: src/Settings.php:827
+#: src/Settings.php:848
 msgid "How long personal data and protocols are kept before the daily cleanup deletes them. The suggested privacy policy text names these periods."
 msgstr ""
 
-#: src/Settings.php:833
+#: src/Settings.php:854
 msgid "Recipient name, email, message and custom fields are erased this many days after a voucher has expired or been fully redeemed. 0 = keep."
 msgstr ""
 
-#: src/Settings.php:837
+#: src/Settings.php:858
 msgid "Delete open voucher requests after (months)"
 msgstr ""
 
-#: src/Settings.php:838
+#: src/Settings.php:859
 msgid "Voucher requests from forms that were never completed (open or partly issued), counted from the receipt or the last confirmation."
 msgstr ""
 
-#: src/Settings.php:842
+#: src/Settings.php:863
 msgid "Delete completed voucher requests after (months)"
 msgstr ""
 
-#: src/Settings.php:843
+#: src/Settings.php:864
 msgid "Issued voucher requests and requests taken over as a company order, counted from the issuing or the hand-over."
 msgstr ""
 
-#: src/Settings.php:847
+#: src/Settings.php:868
 msgid "Delete review invitation notes after (months)"
 msgstr ""
 
-#: src/Settings.php:848
+#: src/Settings.php:869
 msgid "Notes that a redemption may lead to a review invitation (connected review plugin), counted from the redemption."
 msgstr ""
 
-#: src/Settings.php:852
+#: src/Settings.php:873
 msgid "Delete withdrawn review invitation notes after (days)"
 msgstr ""
 
-#: src/Settings.php:853
+#: src/Settings.php:874
 msgid "Notes withdrawn after a cancellation or refund; the review plugin needs some time to see the withdrawal."
 msgstr ""
 
-#: src/Settings.php:857
+#: src/Settings.php:878
 msgid "Keep the voucher command protocol (days)"
 msgstr ""
 
-#: src/Settings.php:858
+#: src/Settings.php:879
 msgid "Daily counters and protocol of voucher commands from connected workflow tools (staff account, reason, result; no voucher codes)."
 msgstr ""
 
-#: src/Settings.php:862
+#: src/Settings.php:883
 msgid "Keep failed counter lookups (days)"
 msgstr ""
 
-#: src/Settings.php:863
+#: src/Settings.php:884
 msgid "Counts of unknown codes per staff member at the counter, shown in the counter report."
 msgstr ""
 
-#: src/Settings.php:877
+#: src/Settings.php:898
 msgid "Not legally checked: have the rule checked for your country (tax and consumer law)."
 msgstr ""
 
-#: src/Settings.php:891
+#: src/Settings.php:912
 msgid "Refund & cancellation"
 msgstr ""
 
-#: src/Settings.php:892
+#: src/Settings.php:913
 msgid "What happens to vouchers, gift cards and bonus vouchers when an order is refunded or cancelled. The defaults protect against paying out value that was already spent."
 msgstr ""
 
-#: src/Settings.php:897
+#: src/Settings.php:918
 msgid "Refund spent voucher value"
 msgstr ""
 
-#: src/Settings.php:898
+#: src/Settings.php:919
 msgid "Allow refunding a voucher purchase above \"order total minus value already spent\". Off (default): such a refund is refused with the maximum amount; unused vouchers are voided."
 msgstr ""
 
-#: src/Settings.php:902
+#: src/Settings.php:923
 msgid "Refund spent top-ups"
 msgstr ""
 
-#: src/Settings.php:903
+#: src/Settings.php:924
 msgid "Allow refunding a gift card top-up whose value was already spent from the card. Off (default): at most what is still on the card can be refunded."
 msgstr ""
 
-#: src/Settings.php:907
+#: src/Settings.php:928
 msgid "Refund below a promotion threshold after its bonus was used"
 msgstr ""
 
-#: src/Settings.php:908
+#: src/Settings.php:929
 msgid "Allow a refund that takes an order below a promotion's threshold while its bonus voucher was already used. Off (default): at most \"remaining order total minus the bonus already used\" can be refunded."
 msgstr ""
 
-#: src/Settings.php:912
+#: src/Settings.php:933
 msgid "Refund guest orders as gift card"
 msgstr ""
 
-#: src/Settings.php:913
+#: src/Settings.php:934
 msgid "\"Refund as store credit\" on a guest order creates a new gift card for the billing email address (default on). Off: guest orders can only be refunded as money."
 msgstr ""
 
-#: src/Settings.php:917
+#: src/Settings.php:938
 msgid "Keep the status after a partial return"
 msgstr ""
 
-#: src/Settings.php:918
+#: src/Settings.php:939
 msgid "An order paid partly with vouchers keeps its status when all its money is refunded but refundable items are left, so the voucher part is not booked back automatically (default on). Off: WooCommerce sets it to \"Refunded\" and the whole voucher charge is booked back."
 msgstr ""
 
-#: src/Settings.php:923
+#: src/Settings.php:944
 msgid "Extend expired vouchers on booking back (days)"
 msgstr ""
 
-#: src/Settings.php:926
+#: src/Settings.php:947
 msgid "When a cancellation books value back onto a voucher that has expired, its validity is extended by this many days from today. 0 (default) = not extended; the order gets a note and the shop a notice instead. Cancelled vouchers are never extended."
 msgstr ""
 
-#: src/Settings.php:932
+#: src/Settings.php:953
 msgid "Charge balances at"
 msgstr ""
 
-#: src/Settings.php:936
+#: src/Settings.php:957
 msgid "Gift card and store credit balances used in an order are charged when the order reaches one of these statuses (default: Processing, Completed). Only paid statuses can be chosen; empty = the default."
 msgstr ""
 
-#: src/Settings.php:942
+#: src/Settings.php:963
 msgid "Book balances back at"
 msgstr ""
 
-#: src/Settings.php:946
+#: src/Settings.php:967
 msgid "Balances charged by an order are booked back (if \"Restore balance on cancellation\" is on) and reservations released when it reaches one of these statuses (default: Cancelled, Refunded, Failed). Any order status except the paid ones can be chosen; empty = the default."
 msgstr ""
 
-#: src/Settings.php:1018
+#: src/Settings.php:1039
 msgid "Promotions and links"
 msgstr ""
 
 #. translators: %s: order status
-#: src/Settings.php:1042
+#: src/Settings.php:1063
 #, php-format
 msgid "%s (not paid – vouchers wait for the payment)"
 msgstr ""
 
-#: src/Settings.php:1048
+#: src/Settings.php:1069
 msgid "Vouchers are created once per purchased item the first time an order reaches one of these statuses. Leave empty to issue manually only."
 msgstr ""
 
-#: src/Settings.php:1049
+#: src/Settings.php:1070
 msgid "Orders paid by cash on delivery, bank transfer or cheque issue vouchers only once the payment is confirmed: the order is completed, the payment is recorded, or a paid status is set by hand."
 msgstr ""
 
-#: src/Settings.php:1051
+#: src/Settings.php:1072
 msgid "Cash on delivery is offered for virtual products: vouchers of such orders wait until the order is completed. Consider switching off \"Accept for virtual orders\" in the cash on delivery settings."
 msgstr ""
 
-#: src/Settings.php:1054
+#: src/Settings.php:1075
 msgid "Unpaid statuses (e.g. \"On hold\" for bank transfer) issue nothing until the payment is recorded – remove them and keep \"Processing\" and \"Completed\"."
 msgstr ""
 
-#: src/Settings.php:1057
+#: src/Settings.php:1078
 msgid "Voucher issuing"
 msgstr ""
 
-#: src/Settings.php:1061
+#: src/Settings.php:1082
 msgid "Generate vouchers when order is"
 msgstr ""
 
-#: src/Settings.php:1071
+#: src/Settings.php:1092
 msgid "Default redemption conditions"
 msgstr ""
 
-#: src/Settings.php:1074
+#: src/Settings.php:1095
 msgid "Used when a product has no conditions of its own, e.g. \"Not exchangeable for cash. Residual value remains on the voucher.\""
 msgstr ""
 
-#: src/Settings.php:1080
+#: src/Settings.php:1101
 msgid "Redemption conditions per country"
 msgstr ""
 
-#: src/Settings.php:1082
+#: src/Settings.php:1103
 msgid "Optional, for shops selling to several countries. One row per country and language; \"All languages\" applies when there is no row in the customer's language. The billing country of the order decides; products with their own conditions and countries without a row use the conditions above. To remove a row, use \"Remove\" or empty its fields. The texts are not legally checked by the plugin – have them checked for each country."
 msgstr ""
 
-#: src/Settings.php:1088
+#: src/Settings.php:1109
 msgid "Statutory validity per country"
 msgstr ""
 
-#: src/Settings.php:1090
+#: src/Settings.php:1111
 msgid "Optional. One row per country: years (0 = never expires), \"to the end of the year\", and where the rule comes from. Used for vouchers with the statutory validity; overrides the defaults the plugin applies (Germany 3 years to the end of the year, Austria 30 years – applied, not legally checked). Countries without a rule use 3 years to the end of the year. To remove a row, use \"Remove\" or empty its fields. The rules are not legally checked by the plugin – have them checked for each country."
 msgstr ""
 
-#: src/Settings.php:1099
+#: src/Settings.php:1120
 msgid "PDF template of voucher products without a template of their own (product → Voucher settings). \"— None —\" uses the built-in layout."
 msgstr ""
 
-#: src/Settings.php:1105
+#: src/Settings.php:1126
 msgid "Default validity"
 msgstr ""
 
-#: src/Settings.php:1108
+#: src/Settings.php:1129
 msgid "Statutory default for the buyer's country (Germany: 3 years to the end of the year, Austria: 30 years; applied, not legally checked)"
 msgstr ""
 
-#: src/Settings.php:1109
+#: src/Settings.php:1130
 msgid "Fixed number of days (below)"
 msgstr ""
 
-#: src/Settings.php:1112
+#: src/Settings.php:1133
 msgid "Used when a product does not define its own expiry. Shorter validity periods can be invalid towards consumers; have them checked legally."
 msgstr ""
 
-#: src/Settings.php:1118
+#: src/Settings.php:1139
 msgid "Default validity (days)"
 msgstr ""
 
-#: src/Settings.php:1121
+#: src/Settings.php:1142
 msgid "Used with \"Fixed number of days\" when a product does not define its own expiry. 0 = never expires."
 msgstr ""
 
-#: src/Settings.php:1129
+#: src/Settings.php:1150
 msgid "When the validity ends"
 msgstr ""
 
-#: src/Settings.php:1130
+#: src/Settings.php:1151
 msgid "Not legally or tax checked: writing off an expired value is income, and consumer law may forbid short validity periods. Have the choice checked for your country."
 msgstr ""
 
-#: src/Settings.php:1139
+#: src/Settings.php:1160
 msgid "Expire on the expiry date (remaining value written off)"
 msgstr ""
 
-#: src/Settings.php:1140
+#: src/Settings.php:1161
 msgid "Grace period: still redeemable for the days below"
 msgstr ""
 
-#: src/Settings.php:1141
+#: src/Settings.php:1162
 msgid "Never expire: the expiry date is only shown as a notice"
 msgstr ""
 
-#: src/Settings.php:1143
+#: src/Settings.php:1164
 msgid "In the grace period the voucher is still accepted in the cart, at the counter and through the redemption API, with a notice; its remaining value is written off only when the grace period ends. With \"Never expire\" nothing is written off. Vouchers that already expired stay expired – extend them by hand."
 msgstr ""
 
-#: src/Settings.php:1143
+#: src/Settings.php:1164
 msgid "With \"Never expire\" no expiry reminders are sent."
 msgstr ""
 
-#: src/Settings.php:1149
+#: src/Settings.php:1170
 msgid "Grace period (days)"
 msgstr ""
 
-#: src/Settings.php:1152
+#: src/Settings.php:1173
 msgid "Only with \"Grace period\": days after the expiry date in which the voucher is still accepted."
 msgstr ""
 
-#: src/Settings.php:1158
+#: src/Settings.php:1179
 msgid "Staff may extend the validity by up to (days)"
 msgstr ""
 
-#: src/Settings.php:1161
+#: src/Settings.php:1182
 msgid "Limit for extending a voucher by hand (voucher edit and bulk action \"Extend validity\"), counted from its original expiry date (before the first change by hand) or today, whichever is later, for all changes together. Users who may manage WooCommerce (and so change this setting) are not limited. 0 = no limit."
 msgstr ""
 
-#: src/Settings.php:1168
+#: src/Settings.php:1189
 msgid "Abuse protection"
 msgstr ""
 
-#: src/Settings.php:1169
+#: src/Settings.php:1190
 msgid "Limits against vouchers bought with stolen payment details. 0 switches a limit off."
 msgstr ""
 
-#: src/Settings.php:1175
+#: src/Settings.php:1196
 msgid "Default maximum of customer-chosen amounts"
 msgstr ""
 
-#: src/Settings.php:1179
+#: src/Settings.php:1200
 msgid "Applies to \"customer chooses the amount\" products without their own maximum (shop currency). 0 = no limit."
 msgstr ""
 
-#: src/Settings.php:1185
+#: src/Settings.php:1206
 msgid "Maximum voucher value per customer and 24 hours"
 msgstr ""
 
-#: src/Settings.php:1189
+#: src/Settings.php:1210
 msgid "Checked at checkout: vouchers in the cart plus vouchers ordered in the last 24 hours by the same account or billing email (shop currency). 0 = no limit."
 msgstr ""
 
-#: src/Settings.php:1195
+#: src/Settings.php:1216
 msgid "Hold vouchers of new customers above"
 msgstr ""
 
-#: src/Settings.php:1199
+#: src/Settings.php:1220
 msgid "Vouchers of a first order above this value are issued, but delivered and redeemable only after the hold below. 0 = off."
 msgstr ""
 
-#: src/Settings.php:1205
+#: src/Settings.php:1226
 msgid "Hold for (hours)"
 msgstr ""
 
-#: src/Settings.php:1209
+#: src/Settings.php:1230
 msgid "How long vouchers held by the limit above wait after the payment before they are delivered and redeemable (default 24). 0 = no hold."
 msgstr ""
 
-#: src/Settings.php:1214
+#: src/Settings.php:1235
 msgid "Coupon codes"
 msgstr ""
 
-#: src/Settings.php:1220 src/Settings.php:1229
+#: src/Settings.php:1241 src/Settings.php:1250
 msgid "Letters, digits, dot, hyphen and underscore, up to 20 characters."
 msgstr ""
 
-#: src/Settings.php:1238
+#: src/Settings.php:1259
 msgid "Voucher codes are made at least as long as needed to be safe from guessing (about 2^50 combinations): 10 letters and digits, 11 letters or 16 digits."
 msgstr ""
 
-#: src/Settings.php:1245
+#: src/Settings.php:1266
 msgid "Characters"
 msgstr ""
 
-#: src/Settings.php:1248
+#: src/Settings.php:1269
 msgid "Letters and digits, uppercase (no ambiguous characters)"
 msgstr ""
 
-#: src/Settings.php:1249
+#: src/Settings.php:1270
 msgid "Letters only, uppercase"
 msgstr ""
 
-#: src/Settings.php:1250
+#: src/Settings.php:1271
 msgid "Digits only"
 msgstr ""
 
-#: src/Settings.php:1251
+#: src/Settings.php:1272
 msgid "Letters and digits, mixed case"
 msgstr ""
 
-#: src/Settings.php:1253
+#: src/Settings.php:1274
 msgid "Characters of the random part of new codes. Fewer characters make longer codes (see \"Random part length\"). Existing codes do not change."
 msgstr ""
 
-#: src/Settings.php:1259
+#: src/Settings.php:1280
 msgid "Separator"
 msgstr ""
 
-#: src/Settings.php:1262
+#: src/Settings.php:1283
 msgid "Placed between prefix, order number, random part and suffix, e.g. \"-\". Letters, digits, dot, hyphen and underscore, up to 3 characters; empty = no separator."
 msgstr ""
 
-#: src/Settings.php:1269
+#: src/Settings.php:1290
 msgid "Include order number"
 msgstr ""
 
-#: src/Settings.php:1271
+#: src/Settings.php:1292
 msgid "Add the order number to the code, e.g. GIFT-1042-7KQ2M9XA."
 msgstr ""
 
-#: src/Settings.php:1279 src/Settings.php:1286
+#: src/Settings.php:1300 src/Settings.php:1307
 msgid "Voucher numbers"
 msgstr ""
 
-#: src/Settings.php:1280
+#: src/Settings.php:1301
 msgid "A readable, sequential number in addition to the random code, e.g. for bookkeeping and the till. Given once to every new voucher (orders, issued by hand, imported) without gaps, per site; existing vouchers keep having none. Shown as {voucher_number} in PDFs and emails, in the voucher list and the redemption journal, and in \"Belegfeld 2\" of the DATEV export."
 msgstr ""
 
-#: src/Settings.php:1288
+#: src/Settings.php:1309
 msgid "Give new vouchers a sequential voucher number. Whether numbered vouchers are required in your country has not been legally checked."
 msgstr ""
 
-#: src/Settings.php:1294
+#: src/Settings.php:1315
 msgid "Pattern"
 msgstr ""
 
 #. translators: %s: example of the next voucher number
-#: src/Settings.php:1297
+#: src/Settings.php:1318
 #, php-format
 msgid "{number} is the counter, {year} the year of issue, {prefix} the prefix (put in front when missing). Letters, digits and . _ - / #, up to 40 characters. With a yearly restart the year is put in front when the pattern has no {year}. Next number: %s"
 msgstr ""
 
-#: src/Settings.php:1306
+#: src/Settings.php:1327
 msgid "Optional, e.g. \"GS-\". Letters, digits and . _ - / #, up to 20 characters."
 msgstr ""
 
-#: src/Settings.php:1313
+#: src/Settings.php:1334
 msgid "Digits"
 msgstr ""
 
-#: src/Settings.php:1316
+#: src/Settings.php:1337
 msgid "Minimum digits of {number}, filled with leading zeros (5 = 00042)."
 msgstr ""
 
-#: src/Settings.php:1323
+#: src/Settings.php:1344
 msgid "Start again at 1"
 msgstr ""
 
-#: src/Settings.php:1326
+#: src/Settings.php:1347
 msgid "Every year (1 January, site time zone)"
 msgstr ""
 
-#: src/Settings.php:1329
+#: src/Settings.php:1350
 msgid "Numbers given are never changed or reused; changing this only affects new vouchers."
 msgstr ""
 
-#: src/Settings.php:1334
+#: src/Settings.php:1355
 msgid "Redemption"
 msgstr ""
 
-#: src/Settings.php:1338
+#: src/Settings.php:1359
 msgid "Redeem page"
 msgstr ""
 
-#: src/Settings.php:1343
+#: src/Settings.php:1364
 msgid "Page with the \"Redeem voucher\" block or [vcap_redeem]. Emails, PDFs ({redeem_url}) and the customer account link there, with the code filled in. Ticket vouchers are exchanged for tickets on this page."
 msgstr ""
 
-#: src/Settings.php:1349
+#: src/Settings.php:1370
 msgid "Restore balance on cancellation"
 msgstr ""
 
-#: src/Settings.php:1351
+#: src/Settings.php:1372
 msgid "Give the redeemed amount back when an order that used a voucher is cancelled, refunded or failed."
 msgstr ""
 
-#: src/Settings.php:1359
+#: src/Settings.php:1380
 msgid "Settle multi-purpose vouchers (gift cards, value vouchers sold in the shop, store credit) as a payment after tax: the order keeps the full VAT and the voucher pays part of the total as a separate line. This applies only to vouchers with the VAT treatment \"Multi-purpose voucher\" (or automatic) and the discount type \"Fixed cart discount\"; single-purpose vouchers, promotions, percentages, \"Fixed product discount\" and ticket vouchers without a value keep lowering price and VAT. Off: every voucher is a coupon and lowers price and VAT (previous behaviour). Have the switch confirmed by your tax adviser."
 msgstr ""
 
-#: src/Settings.php:1365
+#: src/Settings.php:1386
 msgid "Void vouchers on refund"
 msgstr ""
 
-#: src/Settings.php:1367
+#: src/Settings.php:1388
 msgid "Disable vouchers when the order they were bought with is fully refunded or cancelled."
 msgstr ""
 
-#: src/Settings.php:1373
+#: src/Settings.php:1394
 msgid "Automatic promotions"
 msgstr ""
 
-#: src/Settings.php:1375
+#: src/Settings.php:1396
 msgid "Apply published promotions (Vouchers → Promotions) automatically in the cart. The discount is shown as its own line in the cart and the order; catalog prices do not change."
 msgstr ""
 
-#: src/Settings.php:1381
+#: src/Settings.php:1402
 msgid "Bonus vouchers valid after (days)"
 msgstr ""
 
-#: src/Settings.php:1385
+#: src/Settings.php:1406
 msgid "A bonus voucher is created when the order is paid, but sent and redeemable only after this many days; a cancelled or refunded order withdraws it before. 0 = at once."
 msgstr ""
 
-#: src/Settings.php:1392
+#: src/Settings.php:1413
 msgid "Prefix of bonus codes"
 msgstr ""
 
-#: src/Settings.php:1395
+#: src/Settings.php:1416
 msgid "Start of every new bonus code, e.g. BONUS-AB12CD34EF. Letters, digits, dot, hyphen and underscore, up to 20 characters; empty = no prefix. Codes already created keep theirs."
 msgstr ""
 
-#: src/Settings.php:1403
+#: src/Settings.php:1424
 msgid "Enable store credit accounts: credit customers manually (user profile) or refund orders as store credit (order screen); customers see and use their credit in My Account and the cart."
 msgstr ""
 
-#: src/Settings.php:1409
+#: src/Settings.php:1430
 msgid "Store credit with discount codes"
 msgstr ""
 
-#: src/Settings.php:1411
+#: src/Settings.php:1432
 msgid "Allow store credit in the same order as discount codes. Discounts are always calculated first; gift cards and store credit then pay the remaining amount."
 msgstr ""
 
-#: src/Settings.php:1417
+#: src/Settings.php:1438
 msgid "Order of gift cards and store credit"
 msgstr ""
 
-#: src/Settings.php:1420
+#: src/Settings.php:1441
 msgid "Gift cards first, then store credit"
 msgstr ""
 
-#: src/Settings.php:1421
+#: src/Settings.php:1442
 msgid "Store credit first, then gift cards"
 msgstr ""
 
-#: src/Settings.php:1423
+#: src/Settings.php:1444
 msgid "Which pays first when a customer uses gift cards and store credit in the same order. Discount codes are always calculated before both."
 msgstr ""
 
-#: src/Settings.php:1429
+#: src/Settings.php:1450
 msgid "Discount codes on vouchers"
 msgstr ""
 
-#: src/Settings.php:1431
+#: src/Settings.php:1452
 msgid "Allow discount codes to reduce the price of voucher products. Vouchers keep their full face value, so a 10 % code on a 50 € voucher costs the shop 5 €."
 msgstr ""
 
-#: src/Settings.php:1437
+#: src/Settings.php:1458
 msgid "Pay vouchers with vouchers"
 msgstr ""
 
-#: src/Settings.php:1439
+#: src/Settings.php:1460
 msgid "Allow vouchers and gift cards to pay for voucher products (off by default to prevent exchanging or extending vouchers)."
 msgstr ""
 
-#: src/Settings.php:1445
+#: src/Settings.php:1466
 msgid "Voucher links"
 msgstr ""
 
 #. translators: %s: name of the link parameter, e.g. "voucher"
-#: src/Settings.php:1448
+#: src/Settings.php:1469
 #, php-format
 msgid "Apply a coupon automatically when a customer opens a link such as https://your-shop/?%s=CODE (any WooCommerce coupon). The code is applied once, validated by WooCommerce, and only when the cart has products."
 msgstr ""
 
-#: src/Settings.php:1457
+#: src/Settings.php:1478
 msgid "Name of the URL parameter (letters, digits, - and _). Links with the former parameter \"gutschein\" keep working after a change."
 msgstr ""
 
-#: src/Settings.php:1463
+#: src/Settings.php:1484
 msgid "Gift card field"
 msgstr ""
 
-#: src/Settings.php:1465
+#: src/Settings.php:1486
 msgid "Show a separate \"Redeem a gift card\" field in the cart and at checkout (classic pages and blocks). Gift cards and store credit are applied without reloading the page."
 msgstr ""
 
-#: src/Settings.php:1471
+#: src/Settings.php:1492
 msgid "Balance in the mini cart"
 msgstr ""
 
-#: src/Settings.php:1473
+#: src/Settings.php:1494
 msgid "Show the remaining balance of applied gift cards in the mini cart widget."
 msgstr ""
 
-#: src/Settings.php:1481
+#: src/Settings.php:1502
 msgid "Top-ups and counter"
 msgstr ""
 
-#: src/Settings.php:1487
+#: src/Settings.php:1508
 msgid "Top-up needs remaining validity (days)"
 msgstr ""
 
-#: src/Settings.php:1490
+#: src/Settings.php:1511
 msgid "A gift card is only topped up while it is valid for at least this many more days, so the new value does not expire with it soon (default 30). 0 = any valid card."
 msgstr ""
 
-#: src/Settings.php:1496
+#: src/Settings.php:1517
 msgid "Undo own check-in within (minutes)"
 msgstr ""
 
-#: src/Settings.php:1499
+#: src/Settings.php:1520
 msgid "Scanner staff may revert their own last check-in of a ticket within this time (default 10). Managers can always revert, with a reason. 0 = only managers."
 msgstr ""
 
-#: src/Settings.php:1505
+#: src/Settings.php:1526
 msgid "Cancel own counter redemption within (minutes)"
 msgstr ""
 
-#: src/Settings.php:1508
+#: src/Settings.php:1529
 msgid "Scanner staff may cancel a redemption they booked at the counter within this time (default 15). Managers can always cancel. 0 = only managers."
 msgstr ""
 
-#: src/Settings.php:1517
+#: src/Settings.php:1538
 msgid "Protection against code guessing"
 msgstr ""
 
-#: src/Settings.php:1519
+#: src/Settings.php:1540
 msgid "Every form where a code can be entered (redeem form, cart, gift card field, balance check, top-up, links) counts in one quota per visitor and 15 minutes. These limits cannot be switched off."
 msgstr ""
 
-#: src/Settings.php:1524
+#: src/Settings.php:1545
 msgid "Code attempts per visitor"
 msgstr ""
 
-#: src/Settings.php:1527
+#: src/Settings.php:1548
 msgid "Unknown codes one visitor may enter within 15 minutes before further attempts are refused (default 15, 3–100). Existing codes do not count."
 msgstr ""
 
-#: src/Settings.php:1533
+#: src/Settings.php:1554
 msgid "Unknown codes of all visitors"
 msgstr ""
 
-#: src/Settings.php:1536
+#: src/Settings.php:1557
 msgid "Unknown codes within 15 minutes across all visitors (default 300, at least 50). Above it every visitor's quota shrinks to a fifth, which slows down guessing from many addresses."
 msgstr ""
 
-#: src/Settings.php:1542
+#: src/Settings.php:1563
 msgid "Confirmation emails per account and hour"
 msgstr ""
 
-#: src/Settings.php:1545
+#: src/Settings.php:1566
 msgid "How often a customer can request the link that confirms their email address for personal vouchers (default 3, 1–10)."
 msgstr ""
 
-#: src/Settings.php:1551
+#: src/Settings.php:1572
 msgid "Confirmation link valid for (hours)"
 msgstr ""
 
-#: src/Settings.php:1554
+#: src/Settings.php:1575
 msgid "Lifetime of the link that confirms a customer's email address for personal vouchers (default 48, 1–168)."
 msgstr ""
 
-#: src/Settings.php:1562
+#: src/Settings.php:1583
 msgid "Customers find their personal code in My Account → Vouchers. Friends use it on their first order; the referring customer is rewarded after the waiting period once that order is completed and paid. Own codes cannot be used."
 msgstr ""
 
-#: src/Settings.php:1570
+#: src/Settings.php:1591
 msgid "Enable referral codes"
 msgstr ""
 
-#: src/Settings.php:1571
+#: src/Settings.php:1592
 msgid "Gives every customer a personal referral code in My Account → Vouchers; the rules are set below."
 msgstr ""
 
-#: src/Settings.php:1578
+#: src/Settings.php:1599
 msgid "Prefix of referral codes"
 msgstr ""
 
-#: src/Settings.php:1581
+#: src/Settings.php:1602
 msgid "Start of every new personal referral code, e.g. FRIEND-AB12CD34. Letters, digits, dot, hyphen and underscore, up to 20 characters; empty = no prefix. Codes already given to customers keep theirs."
 msgstr ""
 
-#: src/Settings.php:1587
+#: src/Settings.php:1608
 msgid "Discount for the friend"
 msgstr ""
 
-#: src/Settings.php:1591
+#: src/Settings.php:1612
 msgid "Discount the friend gets on the first order with the referral code: an amount in the shop currency or a percentage (see \"Discount type\")."
 msgstr ""
 
-#: src/Settings.php:1600
+#: src/Settings.php:1621
 msgid "Fixed amount"
 msgstr ""
 
-#: src/Settings.php:1603
+#: src/Settings.php:1624
 msgid "Fixed amount off the order, or a percentage of the order value."
 msgstr ""
 
-#: src/Settings.php:1609
+#: src/Settings.php:1630
 msgid "Minimum order value for the friend"
 msgstr ""
 
-#: src/Settings.php:1612
+#: src/Settings.php:1633
 msgid "automatic"
 msgstr ""
 
-#: src/Settings.php:1614
+#: src/Settings.php:1635
 msgid "Empty: twice a fixed discount. A fixed discount always needs an order value above it (at least the discount plus 1)."
 msgstr ""
 
-#: src/Settings.php:1620
+#: src/Settings.php:1641
 msgid "Reward for the referrer"
 msgstr ""
 
-#: src/Settings.php:1624
+#: src/Settings.php:1645
 msgid "Amount in the shop currency the referring customer gets for each successful referral. 0 = no reward."
 msgstr ""
 
-#: src/Settings.php:1630
+#: src/Settings.php:1651
 msgid "Reward as"
 msgstr ""
 
-#: src/Settings.php:1633
+#: src/Settings.php:1654
 msgid "Coupon by email"
 msgstr ""
 
-#: src/Settings.php:1634
+#: src/Settings.php:1655
 msgid "Store credit (requires store credit)"
 msgstr ""
 
-#: src/Settings.php:1636
+#: src/Settings.php:1657
 msgid "A single-use coupon sent by email, or a credit on the customer's store credit account (only when \"Store credit\" is switched on)."
 msgstr ""
 
-#: src/Settings.php:1642
+#: src/Settings.php:1663
 msgid "Reward coupon valid for (days)"
 msgstr ""
 
-#: src/Settings.php:1646
+#: src/Settings.php:1667
 msgid "The reward coupon expires this many days after it was created (default 90). 0 = never expires."
 msgstr ""
 
-#: src/Settings.php:1652
+#: src/Settings.php:1673
 msgid "Waiting period before the reward (days)"
 msgstr ""
 
-#: src/Settings.php:1656
+#: src/Settings.php:1677
 msgid "Counted from the payment of the friend's order (e.g. the withdrawal period). A cancelled or refunded order earns nothing. 0 = at once."
 msgstr ""
 
-#: src/Settings.php:1662
+#: src/Settings.php:1683
 msgid "Rewards per referrer and 30 days"
 msgstr ""
 
-#: src/Settings.php:1666
+#: src/Settings.php:1687
 msgid "Highest number of rewards one referring customer can earn within 30 days; a referral beyond the limit earns nothing. 0 = unlimited."
 msgstr ""
 
-#: src/Settings.php:1672
+#: src/Settings.php:1693
 msgid "Address check"
 msgstr ""
 
-#: src/Settings.php:1674
+#: src/Settings.php:1695
 msgid "No reward when the friend's billing address is the referrer's own address"
 msgstr ""
 
-#: src/Settings.php:1696
+#: src/Settings.php:1717
 msgid "Counter limits (scanner)"
 msgstr ""
 
-#: src/Settings.php:1697
+#: src/Settings.php:1718
 msgid "Daily limits for redemptions at the counter, per shop day (shop time zone). 0 = unlimited. Staff who manage vouchers are not limited; a staff member can get own limits on their user profile. The amount counts gift cards and value vouchers in the currency of the voucher being redeemed."
 msgstr ""
 
-#: src/Settings.php:1703
+#: src/Settings.php:1724
 msgid "Amount per staff member and day"
 msgstr ""
 
-#: src/Settings.php:1707
+#: src/Settings.php:1728
 msgid "Highest total value one staff member may redeem at the counter per shop day. 0 = unlimited."
 msgstr ""
 
-#: src/Settings.php:1713
+#: src/Settings.php:1734
 msgid "Redemptions per staff member and day"
 msgstr ""
 
-#: src/Settings.php:1717
+#: src/Settings.php:1738
 msgid "Highest number of counter redemptions per staff member and shop day. 0 = unlimited."
 msgstr ""
 
-#: src/Settings.php:1723
+#: src/Settings.php:1744
 msgid "Amount per till/branch and day"
 msgstr ""
 
-#: src/Settings.php:1727
+#: src/Settings.php:1748
 msgid "Counts by the till/branch set on the scanner device; devices without one share one limit."
 msgstr ""
 
-#: src/Settings.php:1733
+#: src/Settings.php:1754
 msgid "Redemptions per till/branch and day"
 msgstr ""
 
-#: src/Settings.php:1737
+#: src/Settings.php:1758
 msgid "Highest number of counter redemptions per till/branch and shop day; devices without a till share one limit. 0 = unlimited."
 msgstr ""
 
-#: src/Settings.php:1750
+#: src/Settings.php:1771
 msgid "A counter redemption is only booked with the receipt number of the till receipt for the goods (checked on the server)."
 msgstr ""
 
-#: src/Settings.php:1806
+#: src/Settings.php:1827
 msgid "Off (default): deleting the plugin keeps all data. On: deleting the plugin removes the voucher tables (including the redemption journal), templates, field groups, promotions, the voucher settings of products, the private PDF folder and all settings. The WooCommerce coupons of the vouchers are moved to the trash (restorable there), other coupons are kept."
 msgstr ""
 
-#: src/Settings.php:1807
+#: src/Settings.php:1828
 msgid "On a network each site decides for itself. Scheduled background jobs are always removed. This setting is not part of any export of settings."
 msgstr ""
 
-#: src/Settings.php:1809
+#: src/Settings.php:1830
 msgid "The journal is part of your bookkeeping records."
 msgstr ""
 
-#: src/Settings.php:1811
+#: src/Settings.php:1832
 msgid "Export it before deleting the plugin."
 msgstr ""
 
-#: src/Settings.php:1813
+#: src/Settings.php:1834
 msgid "Export the complete journal (CSV)"
 msgstr ""
 
-#: src/SettingsLog.php:278
+#: src/SettingsLog.php:295
 msgid "import"
 msgstr ""
 
-#: src/SettingsLog.php:279
+#: src/SettingsLog.php:296
 msgid "reset to defaults"
 msgstr ""
 
-#: src/SettingsLog.php:280
+#: src/SettingsLog.php:297
 msgid "country profile"
 msgstr ""
 
-#: src/SettingsLog.php:281
+#: src/SettingsLog.php:298
 msgid "settings command"
 msgstr ""
 
-#: src/SettingsLog.php:295 src/SettingsLog.php:310 src/SettingsLog.php:390
+#: src/SettingsLog.php:312 src/SettingsLog.php:327 src/SettingsLog.php:407
 msgid "Voucher settings changes"
 msgstr ""
 
-#: src/SettingsLog.php:364
+#: src/SettingsLog.php:381
 msgid "unknown"
 msgstr ""
 
-#: src/SettingsLog.php:422
+#: src/SettingsLog.php:439
 msgid "Voucher settings backups"
 msgstr ""
 
-#: src/SettingsLog.php:440
+#: src/SettingsLog.php:457
 msgid "Voucher country profile applied"
 msgstr ""
 
 #. translators: 1: field title, 2: option name
-#: src/SettingsRegistry.php:369
+#: src/SettingsRegistry.php:407
 #, php-format
 msgid "%1$s (%2$s) is set by the network administrator and cannot be changed on this site."
 msgstr ""
 
 #. translators: %s: option name
-#: src/SettingsRegistry.php:372
+#: src/SettingsRegistry.php:410
 #, php-format
 msgid "%s is set by the network administrator and cannot be changed on this site."
 msgstr ""
 
-#: src/SettingsRegistry.php:396
+#: src/SettingsRegistry.php:434
 msgid "Set by the network administrator."
 msgstr ""
 
 #. translators: 1: smallest allowed value, 2: largest allowed value
-#: src/SettingsRegistry.php:560
+#: src/SettingsRegistry.php:598
 #, php-format
 msgid "from %1$s to %2$s"
 msgstr ""
 
 #. translators: %s: smallest allowed value
-#: src/SettingsRegistry.php:563
+#: src/SettingsRegistry.php:601
 #, php-format
 msgid "%s or more"
 msgstr ""
 
 #. translators: %s: largest allowed value
-#: src/SettingsRegistry.php:566
+#: src/SettingsRegistry.php:604
 #, php-format
 msgid "up to %s"
 msgstr ""
 
-#: src/SettingsRegistry.php:568
+#: src/SettingsRegistry.php:606
 msgid "of any size"
 msgstr ""
 
-#: src/SettingsRegistry.php:570
+#: src/SettingsRegistry.php:608
 msgid "whole numbers"
 msgstr ""
 
-#: src/SettingsRegistry.php:570
+#: src/SettingsRegistry.php:608
 msgid "numbers"
 msgstr ""
 
 #. translators: 1: field label, 2: "whole numbers" or "numbers", 3: allowed range
-#: src/SettingsRegistry.php:573
+#: src/SettingsRegistry.php:611
 #, php-format
 msgid "%1$s must not be empty – allowed are %2$s %3$s. The previous value is kept."
 msgstr ""
 
 #. translators: 1: field label, 2: value entered, 3: "whole numbers" or "numbers", 4: allowed range
-#: src/SettingsRegistry.php:577
+#: src/SettingsRegistry.php:615
 #, php-format
 msgid "%1$s: \"%2$s\" was not saved – allowed are %3$s %4$s. The previous value is kept."
 msgstr ""
 
 #. translators: 1: field label, 2: value entered, 3: value saved, 4: "whole numbers" or "numbers", 5: allowed range
-#: src/SettingsRegistry.php:580
+#: src/SettingsRegistry.php:618
 #, php-format
 msgid "%1$s: %2$s is not allowed – allowed are %4$s %5$s. %3$s was saved instead."
 msgstr ""
 
-#: src/SettingsTransfer.php:178
+#: src/SettingsTransfer.php:186
 msgid "This is no settings export of Voucher Captain (JSON with \"format\": \"voucher-captain-settings\" expected)."
 msgstr ""
 
-#: src/SettingsTransfer.php:182
+#: src/SettingsTransfer.php:190
 msgid "The settings export has no valid version field."
 msgstr ""
 
 #. translators: 1: version of the file, 2: version this plugin reads
-#: src/SettingsTransfer.php:188
+#: src/SettingsTransfer.php:196
 #, php-format
 msgid "The settings export has format version %1$d; this version of Voucher Captain reads up to version %2$d. Update the plugin first."
 msgstr ""
 
-#: src/SettingsTransfer.php:192
+#: src/SettingsTransfer.php:200
 msgid "The settings export has no \"settings\" object."
 msgstr ""
 
 #. translators: %s: option name
-#: src/SettingsTransfer.php:207
+#: src/SettingsTransfer.php:215
 #, php-format
 msgid "%s is never part of a settings export."
 msgstr ""
 
-#: src/SettingsTransfer.php:212
+#. translators: %s: option name
+#: src/SettingsTransfer.php:221
+#, php-format
+msgid "%s needs a right you do not have and is not imported."
+msgstr ""
+
+#: src/SettingsTransfer.php:226
 msgid "It is not imported."
 msgstr ""
 
 #. translators: 1: option name, 2: lines that cannot be read
-#: src/SettingsTransfer.php:252
+#: src/SettingsTransfer.php:266
 #, php-format
 msgid "%1$s: these lines of the old text format cannot be read and are left out: %2$s"
 msgstr ""
 
 #. translators: %s: option name
-#: src/SettingsTransfer.php:258
+#: src/SettingsTransfer.php:272
 #, php-format
 msgid "%s was never saved in the exported shop and is skipped; the rule of this site stays."
 msgstr ""
 
 #. translators: 1: option name, 2: default value
-#: src/SettingsTransfer.php:263
+#: src/SettingsTransfer.php:277
 #, php-format
 msgid "%1$s is empty in the file and is read as its default %2$s."
 msgstr ""
 
 #. translators: 1: option name, 2: value in the file, 3: smallest allowed value
-#: src/SettingsTransfer.php:269
+#: src/SettingsTransfer.php:283
 #, php-format
 msgid "%1$s is %2$s in the file and is read as %3$s, the smallest value this version allows."
 msgstr ""
 
 #. translators: %s: option name
-#: src/SettingsTransfer.php:287
+#: src/SettingsTransfer.php:301
 #, php-format
 msgid "%s is no setting of Voucher Captain."
 msgstr ""
 
 #. translators: %s: option name
-#: src/SettingsTransfer.php:291
+#: src/SettingsTransfer.php:305
 #, php-format
 msgid "%s is a secret and cannot be read or changed here."
 msgstr ""
 
-#: src/SettingsTransfer.php:372
+#: src/SettingsTransfer.php:386
 msgid "a list of values"
 msgstr ""
 
-#: src/SettingsTransfer.php:384
+#: src/SettingsTransfer.php:398
 msgid "a set of named values"
 msgstr ""
 
-#: src/SettingsTransfer.php:387
+#: src/SettingsTransfer.php:401
 msgid "a page or post ID"
 msgstr ""
 
-#: src/SettingsTransfer.php:391 src/SettingsTransfer.php:396
+#: src/SettingsTransfer.php:405 src/SettingsTransfer.php:410
 msgid "text"
 msgstr ""
 
-#: src/SettingsTransfer.php:401
+#: src/SettingsTransfer.php:415
 msgid "a link starting with http:// or https://"
 msgstr ""
 
-#: src/SettingsTransfer.php:408
+#: src/SettingsTransfer.php:422
 msgid "letters, digits, dot, hyphen and underscore (up to 20 characters, separator up to 3)"
 msgstr ""
 
-#: src/SettingsTransfer.php:412
+#: src/SettingsTransfer.php:426
 msgid "letters, digits, dot, hyphen and underscore (up to 20 characters)"
 msgstr ""
 
-#: src/SettingsTransfer.php:415
+#: src/SettingsTransfer.php:429
 msgid "a pattern with {number} (also {year}, {prefix}, letters, digits and . _ - / #, up to 40 characters)"
 msgstr ""
 
-#: src/SettingsTransfer.php:418
+#: src/SettingsTransfer.php:432
 msgid "letters, digits and . _ - / # (up to 20 characters)"
 msgstr ""
 
-#: src/SettingsTransfer.php:424
+#: src/SettingsTransfer.php:438
 msgid "days between 1 and 365 separated by commas, or 0"
 msgstr ""
 
-#: src/SettingsTransfer.php:461 src/SettingsTransfer.php:467
+#: src/SettingsTransfer.php:475 src/SettingsTransfer.php:481
 msgid "a whole number"
 msgstr ""
 
-#: src/SettingsTransfer.php:461
+#: src/SettingsTransfer.php:475
 msgid "a number"
 msgstr ""
 
 #. translators: 1: smallest value, 2: largest value
-#: src/SettingsTransfer.php:474
+#: src/SettingsTransfer.php:488
 #, php-format
 msgid "a value from %1$s to %2$s"
 msgstr ""
 
 #. translators: %s: highest amount
-#: src/SettingsTransfer.php:484
+#: src/SettingsTransfer.php:498
 #, php-format
 msgid "an amount up to %s"
 msgstr ""
@@ -13459,17 +13465,17 @@ msgstr ""
 msgid "Voucher Captain requires PHP 8.5 or newer."
 msgstr ""
 
-#: voucher-captain.php:106
+#: voucher-captain.php:107
 msgid "Voucher Captain requires WooCommerce to be installed and active."
 msgstr ""
 
 #. translators: %s: installed WooCommerce version
-#: voucher-captain.php:120
+#: voucher-captain.php:121
 #, php-format
 msgid "Voucher Captain requires WooCommerce 11.2.2 or newer (installed: %s). Please update WooCommerce."
 msgstr ""
 
-#: voucher-captain.php:120
+#: voucher-captain.php:121
 msgid "Until then, gift cards and store credit are refused at checkout, because their balance cannot be deducted."
 msgstr ""
 

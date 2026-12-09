@@ -225,15 +225,15 @@ final class SettingsTools {
 			self::render_preview( $pending );
 		}
 
-		echo '<h4>' . esc_html__( 'Export', 'voucher-captain' ) . '</h4>';
+		echo '<h3>' . esc_html__( 'Export', 'voucher-captain' ) . '</h3>';
 		echo '<p><a class="button" href="' . esc_url( self::action_url( 'vcap_settings_export' ) ) . '">' . esc_html__( 'Download settings (JSON)', 'voucher-captain' ) . '</a></p>';
 
-		echo '<h4>' . esc_html__( 'Import', 'voucher-captain' ) . '</h4>';
+		echo '<h3>' . esc_html__( 'Import', 'voucher-captain' ) . '</h3>';
 		echo '<p><label for="vcap_settings_file">' . esc_html__( 'Settings file (JSON export of Voucher Captain)', 'voucher-captain' ) . '</label><br>';
 		echo '<input type="file" id="vcap_settings_file" name="vcap_settings_file" accept=".json,application/json"> ';
 		echo self::button( 'vcap_settings_import', __( 'Check file and show changes', 'voucher-captain' ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in button().
 
-		echo '<h4>' . esc_html__( 'Reset to defaults', 'voucher-captain' ) . '</h4>';
+		echo '<h3>' . esc_html__( 'Reset to defaults', 'voucher-captain' ) . '</h3>';
 		echo '<p class="description" id="vcap_settings_reset_desc">' . esc_html__( 'Sets the chosen settings back to their defaults – the values a shop uses while it never saved them. You see every change (current value → default) before anything is reset, and a backup of all settings is saved first. Secrets, the data removal switch, the rights per role, product settings and vouchers are not changed.', 'voucher-captain' ) . '</p>';
 		if ( is_string( $reset ) && false !== self::reset_section( $reset ) ) {
 			self::render_reset_preview( $reset );
@@ -247,7 +247,7 @@ final class SettingsTools {
 
 		$backups = SettingsTransfer::backups();
 		if ( $backups ) {
-			echo '<h4>' . esc_html__( 'Automatic backups', 'voucher-captain' ) . '</h4><ul>';
+			echo '<h3>' . esc_html__( 'Automatic backups', 'voucher-captain' ) . '</h3><ul>';
 			foreach ( $backups as $time => $backup ) {
 				$reason = SettingsLog::VIA_RESET === $backup['reason'] ? __( 'before a reset', 'voucher-captain' ) : ( SettingsLog::VIA_PROFILE === $backup['reason'] ? __( 'before a country profile', 'voucher-captain' ) : __( 'before an import', 'voucher-captain' ) );
 				echo '<li><a href="' . esc_url( self::action_url( 'vcap_settings_backup', array( 'backup' => $time ) ) ) . '">' . esc_html( wp_date( 'Y-m-d H:i', $time ) ) . '</a> – ' . esc_html( $reason ) . '</li>';
@@ -265,7 +265,7 @@ final class SettingsTools {
 	private static function render_preview( array $pending ): void {
 		$diff = SettingsTransfer::diff( (array) $pending['settings'] );
 		echo '<div class="vcap-settings-preview" role="region" aria-labelledby="vcap_settings_preview_title">';
-		echo '<h4 id="vcap_settings_preview_title">' . esc_html__( 'Preview of the import', 'voucher-captain' ) . '</h4>';
+		echo '<h3 id="vcap_settings_preview_title">' . esc_html__( 'Preview of the import', 'voucher-captain' ) . '</h3>';
 		if ( ! $diff ) {
 			echo '<p>' . esc_html__( 'The file contains no changes: every setting already has this value.', 'voucher-captain' ) . '</p>';
 		} else {
@@ -315,7 +315,7 @@ final class SettingsTools {
 		$label   = self::reset_targets()[ $target ] ?? $target;
 		echo '<div class="vcap-settings-preview" role="region" aria-labelledby="vcap_settings_reset_title">';
 		/* translators: %s: section */
-		echo '<h4 id="vcap_settings_reset_title">' . esc_html( sprintf( __( 'Preview of the reset: %s', 'voucher-captain' ), $label ) ) . '</h4>';
+		echo '<h3 id="vcap_settings_reset_title">' . esc_html( sprintf( __( 'Preview of the reset: %s', 'voucher-captain' ), $label ) ) . '</h3>';
 		if ( ! $diff ) {
 			echo '<p>' . esc_html__( 'Nothing to reset: every setting already has its default.', 'voucher-captain' ) . '</p>';
 		} else {
@@ -358,6 +358,7 @@ final class SettingsTools {
 		}
 		$table .= '</tr></thead><tbody>';
 		foreach ( $rows as $row ) {
+			$row    = SettingsLog::visible( $row ); // K-CAP: values of settings the user may not see stay masked.
 			$name   = SettingsLog::user_label( $row['user'] ); // OD-2: an erased or missing user shows as "unknown".
 			$table .= '<tr><td>' . esc_html( wp_date( 'Y-m-d H:i', $row['time'] ) ) . '</td><td>' . esc_html( $name ) . '</td><td>' . self::setting_cell( (string) $row['key'] ) . '</td><td>' . esc_html( self::value_text( (string) $row['key'], $row['from'] ) ) . '</td><td>' . esc_html( self::value_text( (string) $row['key'], $row['to'] ) ) . '</td><td>' . esc_html( SettingsLog::source_label( $row ) ) . '</td></tr>';
 		}
