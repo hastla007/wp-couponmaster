@@ -328,6 +328,11 @@ plugin booted (`vcap_loaded`); check `function_exists( 'vcap_command_issue' )` o
 | `vcap_command_reactivate( array $args )` | `voucher.reactivate` | `voucher_id` | `vcap_increase_balance` | 1.3.0 |
 | `vcap_command_redeem( array $args )` | `voucher.redeem` | `voucher_id`, `amount_minor`, `currency`, `target` | `vcap_redeem_api` or `vcap_manage_vouchers` | 1.3.0 |
 
+`vcap_command_unavailable( string $command )` in the same file is an **internal helper** (`@internal`), not a command
+and not part of the contract: the wrappers return its reply (`failed`, code `unavailable`) when the plugin has not
+booted. Do not call it. Bookings of the commands carry the ledger source `workflow` (`VCAP\Source::WORKFLOW`, see
+`vcap_voucher_event`).
+
 **Common fields** (all required, R-8.3): `idempotency_key` (1–100 printable ASCII characters without spaces; built by
 the caller from workflow, workflow version, event id and step, R-8.4), `reason` (fixed key of the caller, e.g.
 `loyalty_reward`; letters, digits, `_ . : -`, at most 64 characters – no free text), `workflow_id`, `run_id`,
