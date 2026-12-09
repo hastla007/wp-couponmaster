@@ -128,11 +128,12 @@ Affiliate Captain kann Verkauf/Erstattung über seinen bestehenden Verkaufsquell
 | `vcap_redemption_released` | 1.1.0 | Reservierung freigegeben oder abgelaufen | dasselbe Array, `bool $expired` |
 | `vcap_redemption_refunded` | 1.1.0 | Abgeschlossene externe Einlösung ganz oder teilweise erstattet | dasselbe Array, zurückgebuchter Betrag |
 | `vcap_redemption_reversed` | 1.2.0 | Schaltereinlösung storniert | Gutschein-ID, Journal-ID, Betrag, Grund |
-| `vcap_voucher_event` | 1.0.0 | Journaleintrag geschrieben, z. B. `issued`, `redeemed`, `voided`, `reactivated`, `expired`, `delivery_failed` | Gutschein-ID, Ereignis, Betrag, Restwert, Notiz als Text, Bestell-ID, Quelle, Benutzer-ID (die letzten beiden seit 1.2.0) |
+| `vcap_voucher_event` | 1.0.0 | Journaleintrag geschrieben, z. B. `issued`, `redeemed`, `voided`, `reactivated`, `expired`, `delivery_failed` | Gutschein-ID, Ereignis, Betrag, Restwert, Notiz als Text, Bestell-ID, Quelle (`admin`, `cron`, `rest`, `scanner`, `checkout`, `cli`, `web`, `workflow`), Benutzer-ID, Ledger-Eintrag (Array: `id`, `created_at` UTC, `note` = codierte Notiz `{code, args}` oder `null`); die letzten drei seit 1.2.0, mit 8 bzw. 9 akzeptierten Argumenten registrieren |
+| `vcap_voucher_expiring` | 1.3.0 (Vertrag 1.9.0) | Einlösbarer Gutschein mit Restwert läuft bald ab (tägliche Wartung; einmal je Gutschein, Vorlauf und Ablaufdatum; Vorläufe über `vcap_voucher_expiring_days`, Standard 30 und 7 Tage; nie bei Ablaufverhalten „never“) | `Voucher`, Vorlauf in Tagen, gedrucktes Ablaufdatum (UTC, `Y-m-d H:i:s`) |
 | `vcap_voucher_expired` | 1.2.0 | Tägliche Wartung hat abgelaufene Gutscheine markiert | `Voucher[]` (je Stapel) |
 | `vcap_voucher_reissued` | 1.2.0 | Gutschein mit neuem Code neu ausgestellt | `Voucher`, alter Code |
-| `vcap_store_credit_changed` | 1.1.0 | Kundenguthaben geändert | Benutzer-ID, Betrag, Saldo, Ereignis, Grund, Bestell-ID |
-| `vcap_gift_card_topped_up` | 1.2.0 | Geschenkkarte durch eine Bestellung aufgeladen | `Voucher`, Betrag, `WC_Order`, Bestellposition |
+| `vcap_store_credit_changed` | 1.1.0 | Kundenguthaben geändert | Benutzer-ID, Betrag, Saldo, Ereignis, Grund, Bestell-ID, Kontext-Array `[ 'journal_id' => int ]` (Journal-ID der Buchung; seit 1.3.0, Vertrag 1.7.0: mit 7 akzeptierten Argumenten registrieren) |
+| `vcap_gift_card_topped_up` | 1.2.0 | Geschenkkarte durch eine Bestellung aufgeladen | `Voucher`, Betrag, `WC_Order`, Bestellposition, Kontext-Array `[ 'journal_id' => int ]` (Journal-ID der Aufladung; seit 1.3.0, Vertrag 1.7.0: mit 5 akzeptierten Argumenten registrieren) |
 
 Für Widerruf und Reaktivierung gibt es kein eigenes Ereignis; sie erscheinen als `voided` bzw. `reactivated` in `vcap_voucher_event` und als `vcap_voucher_updated`. Eine Ereignis-ID, ein Ausgangspuffer (Outbox) und eine Zustellung an andere Systeme (Webhooks) gibt es im Kern nicht.
 
