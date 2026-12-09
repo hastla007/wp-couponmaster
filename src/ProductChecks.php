@@ -441,14 +441,24 @@ final class ProductChecks {
 		$late = Delivery::delivery_after_expiry( $config );
 		if ( $late ) {
 			$format = (string) get_option( 'date_format' );
+			$day    = static fn( string $ymd ): string => wp_date( $format, (int) strtotime( $ymd . ' 12:00:00 ' . wp_timezone_string() ) );
 			$out[]  = array(
 				'level'   => 'error',
-				'message' => sprintf(
-					/* translators: 1: delivery date, 2: expiry date */
-					__( 'Vouchers sold now would be delivered on %1$s but expire on %2$s: the recipient would get an expired voucher (it is then not sent; the order gets a note). Choose an earlier delivery or a longer validity.', 'voucher-captain' ),
-					wp_date( $format, (int) strtotime( $late['delivery'] . ' 12:00:00 ' . wp_timezone_string() ) ),
-					wp_date( $format, (int) strtotime( $late['expiry'] . ' 12:00:00 ' . wp_timezone_string() ) )
-				),
+				// DEC-D1-4: with a grace period the voucher counts as expired only when the grace period ends.
+				'message' => $late['ends'] !== $late['expiry']
+					? sprintf(
+						/* translators: 1: delivery date, 2: expiry date, 3: end of the grace period */
+						__( 'Vouchers sold now would be delivered on %1$s, but they expire on %2$s and their grace period ends on %3$s: the recipient would get an expired voucher (it is then not sent; the order gets a note). Choose an earlier delivery or a longer validity.', 'voucher-captain' ),
+						$day( $late['delivery'] ),
+						$day( $late['expiry'] ),
+						$day( $late['ends'] )
+					)
+					: sprintf(
+						/* translators: 1: delivery date, 2: expiry date */
+						__( 'Vouchers sold now would be delivered on %1$s but expire on %2$s: the recipient would get an expired voucher (it is then not sent; the order gets a note). Choose an earlier delivery or a longer validity.', 'voucher-captain' ),
+						$day( $late['delivery'] ),
+						$day( $late['expiry'] )
+					),
 			);
 		}
 		if ( 'customer' !== $config['delivery'] && Delivery::customer_date_enabled( $config ) ) {

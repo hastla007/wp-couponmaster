@@ -434,7 +434,8 @@ final class CommandLimits {
 	 * PV-P3-4: with $record (the settings page save) the shop currency is stored with the amount
 	 * ("vcap_command_<cmd>_max_amount_currency"). An unchanged amount that was entered in another currency is kept
 	 * with that currency (still not used, the page says so) – only a newly entered amount counts in the shop currency.
-	 * Without $record (checks of an import or WP-CLI) nothing is stored.
+	 * Without $record (checks of an import or WP-CLI) nothing is stored here: SettingsTransfer::apply()
+	 * records the currency when it stores the amount (DEC-D1-3).
 	 *
 	 * @param string $option Option name.
 	 * @param mixed  $value  Submitted value.
@@ -456,13 +457,32 @@ final class CommandLimits {
 			if ( '' !== $amount && '' !== $recorded && $recorded !== $shop && is_numeric( $stored ) && (float) $stored === (float) $amount ) {
 				return $stored; // Not entered again: stays in its currency and is not used.
 			}
-			if ( '' === $amount ) {
-				delete_option( self::option( $command, self::SUFFIX_CURRENCY ) );
-			} elseif ( '' !== $shop ) {
-				update_option( self::option( $command, self::SUFFIX_CURRENCY ), $shop, false );
-			}
+			self::record_currency( $option, $amount );
 		}
 		return $amount;
+	}
+
+	/**
+	 * PV-P3-4, DEC-D1-3: records the currency of a newly stored maximum amount – the shop currency, or none when the
+	 * amount was emptied. Called by sanitize_amount() (settings page) and SettingsTransfer::apply() (WP-CLI "settings
+	 * set", an import or a country profile without the currency key), so an amount stored there is used too.
+	 *
+	 * @param string $option Option name of the amount ("vcap_command_<cmd>_max_amount").
+	 * @param string $amount The amount stored ('' = none).
+	 */
+	public static function record_currency( string $option, string $amount ): void {
+		$options = self::setting_options();
+		$index   = array_search( $option, $options['amounts'], true );
+		if ( false === $index ) {
+			return;
+		}
+		$currency_option = $options['currencies'][ $index ];
+		$shop            = strtoupper( (string) get_option( 'woocommerce_currency', '' ) );
+		if ( '' === trim( $amount ) ) {
+			delete_option( $currency_option );
+		} elseif ( '' !== $shop ) {
+			update_option( $currency_option, $shop, false );
+		}
 	}
 
 	/**

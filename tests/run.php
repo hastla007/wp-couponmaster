@@ -8230,5 +8230,120 @@ $GLOBALS['vcap_test_filters'] = $vc13_saved_filters;
 $GLOBALS['vcap_test_options'] = $vc13_saved_opts;
 VCAP\Db::reset();
 
+// DEC A
+// Flow and money findings of the review round 01.12.2026 (DEC-D1-1 … DEC-D1-4).
+echo "DEC A flow and money\n";
+$deca_saved_opts    = $GLOBALS['vcap_test_options'];
+$deca_saved_filters = $GLOBALS['vcap_test_filters'];
+// DEC-D1-1: the plugin's own review hold (top-up not booked, shortfall, exchange rate) suspends no voucher of the order.
+$GLOBALS['vcap_test_options']['vcap_void_on_refund'] = 'yes';
+$d11_issuer = ( new ReflectionClass( VCAP\Issuer::class ) )->newInstanceWithoutConstructor();
+( new ReflectionProperty( VCAP\Issuer::class, 'settings' ) )->setValue( $d11_issuer, new VCAP\Settings() );
+$d11_asked = 0;
+add_filter(
+	'vcap_suspend_on_payment_reversal',
+	static function () use ( &$d11_asked ) {
+		++$d11_asked;
+		return false; // Counted only: nothing is suspended in this test.
+	}
+);
+$d11_order = new class( $d11_issuer ) extends WC_Order {
+	public function __construct( private VCAP\Issuer $issuer ) {}
+	public function get_id() { return 4721; }
+	public function update_status( $to, $note = '' ) { $this->issuer->on_payment_status( 4721, 'processing', $to, $this ); }
+};
+VCAP\Coupons\Settlement::review_hold( $d11_order, 'A gift card top-up could not be booked.' );
+$d11_own = $d11_asked;
+$d11_issuer->on_payment_status( 4721, 'processing', 'on-hold', $d11_order ); // A person (or the gateway) holds it.
+$d11_src = (string) file_get_contents( VCAP_PATH . 'src/Issuer.php' );
+check(
+	'DEC-D1-1: a review hold of the plugin itself (paid → on-hold, e.g. a top-up not booked) never suspends the vouchers just bought in the same order; a hold by a person or the gateway still does',
+	0 === $d11_own && 1 === $d11_asked && str_contains( $d11_src, "'on-hold' === \$to && Coupons\\Settlement::is_review_hold( (int) \$order->get_id() )" ),
+	wp_json_encode( array( $d11_own, $d11_asked ) )
+);
+// DEC-D1-2: "On hold" as a book-back status releases reservations only for an order put on hold after it was paid.
+add_filter( 'vcap_balance_restore_statuses', static fn() => array( 'on-hold', 'cancelled' ) ); // As the setting stores it (OD-8).
+$GLOBALS['vcap_test_options']['vcap_restore_on_cancel'] = 'no';
+$d12_settlement = ( new ReflectionClass( VCAP\Coupons\Settlement::class ) )->newInstanceWithoutConstructor();
+( new ReflectionProperty( VCAP\Coupons\Settlement::class, 'settings' ) )->setValue( $d12_settlement, new VCAP\Settings() );
+( new ReflectionProperty( VCAP\Coupons\Settlement::class, 'reservations' ) )->setValue( $d12_settlement, ( new ReflectionClass( VCAP\Coupons\Reservations::class ) )->newInstanceWithoutConstructor() );
+( new ReflectionProperty( VCAP\Coupons\Settlement::class, 'single_use' ) )->setValue( $d12_settlement, ( new ReflectionClass( VCAP\Coupons\SingleUse::class ) )->newInstanceWithoutConstructor() );
+$d12_reads = array();
+$d12_order = new class( $d12_reads ) extends WC_Order {
+	public function __construct( private array &$reads ) {}
+	public function get_id() { return 4722; }
+	public function get_status() { return 'on-hold'; }
+	public function get_payment_method() { return 'bacs'; }
+	public function get_meta( $key = '', $single = true ) {
+		if ( '_vcap_reservations' === $key ) {
+			$this->reads[] = $key; // Read only when the reservations are released.
+		}
+		return '';
+	}
+};
+$d12_released = array();
+foreach ( array( 'pending', 'checkout-draft', 'failed', 'processing', 'completed' ) as $d12_from ) {
+	$d12_reads = array();
+	$d12_settlement->order_status_changed( 4722, $d12_from, 'on-hold', $d12_order );
+	$d12_released[ $d12_from ] = (bool) $d12_reads;
+}
+$d12_reads = array();
+$d12_settlement->order_status_changed( 4722, 'pending', 'cancelled', $d12_order );
+$d12_cancel = (bool) $d12_reads;
+$d12_desc   = (string) ( array_values( array_filter( ( new VCAP\Settings() )->fields( 'redemption' ), static fn( $f ) => VCAP\Coupons\Settlement::RESTORE_OPTION === ( $f['id'] ?? '' ) ) )[0]['desc'] ?? '' );
+check(
+	'DEC-D1-2: with "On hold" as a book-back status, a bank transfer or cheque order (pending, checkout-draft or failed → on-hold) keeps its reservation; a paid order put on hold (processing/completed → on-hold) releases it; other book-back statuses are unchanged; the field says so',
+	array( 'pending' => false, 'checkout-draft' => false, 'failed' => false, 'processing' => true, 'completed' => true ) === $d12_released && true === $d12_cancel
+		&& ! VCAP\Coupons\Settlement::held_after_payment( '' ) && VCAP\Coupons\Settlement::held_after_payment( 'processing' )
+		&& str_contains( $d12_desc, 'an unpaid order waiting on hold for its payment (bank transfer, cheque) keeps its reservation' ),
+	wp_json_encode( array( $d12_released, $d12_cancel ) )
+);
+// DEC-D1-3: a command's maximum amount stored by WP-CLI "settings set" or an import without the currency key
+// records the shop currency, like the settings page (sanitize_amount( …, true )).
+$d13_opt                      = VCAP\API\V1\CommandLimits::option( 'voucher.issue', 'max_amount' );
+$d13_cur                      = VCAP\API\V1\CommandLimits::option( 'voucher.issue', 'max_amount_currency' );
+$GLOBALS['vcap_test_options'] = array( 'woocommerce_currency' => 'NOK', $d13_opt => '39000', $d13_cur => 'HUF' );
+$d13_before                   = VCAP\API\V1\CommandLimits::effective( 'voucher.issue', 'NOK' );
+$d13_valid                    = VCAP\SettingsTransfer::validate( $d13_opt, '900' );
+$d13_changed                  = VCAP\SettingsTransfer::apply( array( $d13_opt => $d13_valid ), VCAP\SettingsLog::VIA_CLI );
+$d13_cli_cur                  = $GLOBALS['vcap_test_options'][ $d13_cur ] ?? '';
+$d13_after                    = VCAP\API\V1\CommandLimits::effective( 'voucher.issue', 'NOK' );
+$GLOBALS['vcap_test_options'][ $d13_cur ] = 'HUF';
+VCAP\SettingsTransfer::apply( array( $d13_opt => '900' ), VCAP\SettingsLog::VIA_IMPORT ); // Unchanged amount: its currency stays.
+$d13_unchanged = $GLOBALS['vcap_test_options'][ $d13_cur ] ?? '';
+VCAP\SettingsTransfer::apply( array( $d13_opt => '' ), VCAP\SettingsLog::VIA_IMPORT );
+$d13_emptied = array_key_exists( $d13_cur, $GLOBALS['vcap_test_options'] );
+VCAP\SettingsTransfer::apply( array( $d13_opt => '500', $d13_cur => 'SEK' ), VCAP\SettingsLog::VIA_IMPORT ); // With the key: the file wins.
+$d13_with_key = $GLOBALS['vcap_test_options'][ $d13_cur ] ?? '';
+check(
+	'DEC-D1-3: WP-CLI "settings set" or an import of a command maximum amount without the currency key records the shop currency (the new amount is used after a currency switch); an unchanged amount keeps its currency, an emptied one drops it; a file with the currency key keeps the file value',
+	false === $d13_before['amount_allowed'] && in_array( $d13_opt, $d13_changed, true ) && 'NOK' === $d13_cli_cur && true === $d13_after['amount_allowed'] && 90000 === $d13_after['max_amount_minor']
+		&& 'HUF' === $d13_unchanged && false === $d13_emptied && 'SEK' === $d13_with_key,
+	wp_json_encode( array( $d13_valid, $d13_changed, $d13_cli_cur, $d13_after, $d13_unchanged, $d13_with_key ) )
+);
+// DEC-D1-4: the product check "delivered after expiry" follows the expiry behaviour like the delivery itself.
+$GLOBALS['vcap_test_options'] = $deca_saved_opts;
+$d14_base   = strtotime( '2026-01-10 12:00:00 UTC' );
+$d14_config = array_merge( ProductConfig::DEFAULTS, array( 'expiry_mode' => 'days', 'expiry_days' => 30, 'delivery' => 'delay', 'delivery_delay_days' => 45 ) );
+$d14_plain  = Delivery::delivery_after_expiry( $d14_config, $d14_base );
+$GLOBALS['vcap_test_filters']['vcap_expiry_behaviour']  = array( array( static fn() => 'grace', 1 ) );
+$GLOBALS['vcap_test_filters']['vcap_expiry_grace_days'] = array( array( static fn() => 30, 1 ) );
+$d14_grace_ok = Delivery::delivery_after_expiry( $d14_config, $d14_base );
+$GLOBALS['vcap_test_filters']['vcap_expiry_grace_days'] = array( array( static fn() => 10, 1 ) );
+$d14_grace_late = Delivery::delivery_after_expiry( $d14_config, $d14_base );
+$GLOBALS['vcap_test_filters']['vcap_expiry_behaviour'] = array( array( static fn() => 'never', 1 ) );
+$d14_never = Delivery::delivery_after_expiry( $d14_config, $d14_base );
+unset( $GLOBALS['vcap_test_filters']['vcap_expiry_behaviour'], $GLOBALS['vcap_test_filters']['vcap_expiry_grace_days'] );
+$d14_src = (string) file_get_contents( VCAP_PATH . 'src/ProductChecks.php' );
+check(
+	'DEC-D1-4: "delivered after expiry" uses the end of the grace period (30 grace days: delivery on day 45 is in time; 10: too late, the grace end is named); with "never" there is no finding; without grace the printed date counts as before',
+	is_array( $d14_plain ) && '2026-02-09' === $d14_plain['expiry'] && '2026-02-09' === $d14_plain['ends'] && null === $d14_grace_ok
+		&& is_array( $d14_grace_late ) && '2026-02-24' === $d14_grace_late['delivery'] && '2026-02-09' === $d14_grace_late['expiry'] && '2026-02-19' === $d14_grace_late['ends'] && null === $d14_never
+		&& str_contains( $d14_src, "\$late['ends'] !== \$late['expiry']" ) && str_contains( $d14_src, 'and their grace period ends on %3$s' ),
+	wp_json_encode( array( $d14_plain, $d14_grace_ok, $d14_grace_late, $d14_never ) )
+);
+$GLOBALS['vcap_test_options'] = $deca_saved_opts;
+$GLOBALS['vcap_test_filters'] = $deca_saved_filters;
+
 echo "\n$passed passed, $failed failed. Output: $out\n";
 exit( $failed ? 1 : 0 );
