@@ -173,6 +173,23 @@ final class SettingsLog {
 	}
 
 	/**
+	 * K-CAP: a log entry as the current user may see it – the values of a setting whose register "cap" the user lacks
+	 * (or of a setting the register no longer knows, unless the user is an admin) show as the mask. Entries of role
+	 * rights ("role:…") only hold yes/no and stay as they are.
+	 *
+	 * @param array<string, mixed> $row Entry of entries()/latest().
+	 * @return array<string, mixed>
+	 */
+	public static function visible( array $row ): array {
+		$key = (string) ( $row['key'] ?? '' );
+		if ( ! str_starts_with( $key, self::ROLE_PREFIX ) && ! SettingsRegistry::readable( $key ) ) {
+			$row['from'] = self::MASK;
+			$row['to']   = self::MASK;
+		}
+		return $row;
+	}
+
+	/**
 	 * PV-P4-2: records a right granted to or removed from a role on the settings page ("role:<role>:<right>").
 	 *
 	 * @param string $role    Role key.

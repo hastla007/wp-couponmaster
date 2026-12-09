@@ -21,6 +21,8 @@
  *             legal    false – the value has legal or tax weight (have it checked for the country)
  *             export   true (false for secrets) – part of an export of the settings (SET-VC-14)
  *             secret   false – never shown, exported or logged
+ *             cap      'manage_woocommerce' – right needed to export, import, reset this setting, to download it in a
+ *                      backup and to read its values in the change log (K-CAP, contract 1.11.0; WP-CLI may always)
  *             fresh    – value a first installation stores (Install::activate_site()); missing = the default
  * user_meta – settings per user (user profile), same attributes; 'per_site' = stored with get_user_option().
  * internal  – options that are no settings: state, counters, cursors, locks, claims, caches, versions. They are

@@ -115,7 +115,7 @@ Each expansion needs acceptance criteria for limits, stacking, refunds, currenci
 
 ### Test baseline (snapshot: 11 November 2026)
 
-- WordPress 7.1.4.
+- WordPress 7.2.
 - WooCommerce 11.2.2.
 - PHP 8.4, with current security patch level (8.4.27 at the snapshot date).
 - MySQL 8.4 LTS or MariaDB 11.4 LTS.

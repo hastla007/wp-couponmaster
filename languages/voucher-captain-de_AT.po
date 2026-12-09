@@ -11481,6 +11481,12 @@ msgstr "unbekannt"
 msgid "%s is set by the network administrator and cannot be changed on this site."
 msgstr "%s ist vom Netzwerk-Administrator festgelegt und kann auf dieser Website nicht geändert werden."
 
+#. translators: %s: option name
+#: src/SettingsTransfer.php:221
+#, php-format
+msgid "%s needs a right you do not have and is not imported."
+msgstr "%s erfordert ein Recht, das Sie nicht haben, und wird nicht importiert."
+
 #: src/SettingsRegistry.php:374
 msgid "Set by the network administrator."
 msgstr "Vom Netzwerk-Administrator festgelegt."

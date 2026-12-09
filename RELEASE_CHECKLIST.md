@@ -9,7 +9,7 @@ release).
 
 - [ ] Smoke tests and PHP lint on PHP 8.5; no licensing or update code in the shipped files (`tests/license-guard.php`, docs/FREE-PREMIUM.md); release ZIP reproducible (two builds, same SHA-256) – `smoke`.
 - [ ] Integration suites on MySQL 8.4 and MariaDB 11.4, each with HPOS and legacy order storage, plus parallel checkout – `wordpress-integration`.
-- [ ] Release ZIP installs, activates and updates in place (tables and voucher rows kept) on WordPress 7.1.4 / WooCommerce 11.2.2 – `wordpress-integration`.
+- [ ] Release ZIP installs, activates and updates in place (tables and voucher rows kept) on WordPress 7.2 / WooCommerce 11.2.2 – `wordpress-integration`.
 - [ ] Default uninstall keeps plugin data; `vcap_delete_on_uninstall=yes` removes the tables – `wordpress-integration`.
 - [ ] Oldest supported platform (WordPress 7.0, WooCommerce 11.2.2, PHP 8.5, no Yoast SEO) – `minimum-versions`.
 - [ ] Multisite: network activation, a site added later, per-site uninstall – `multisite`.
