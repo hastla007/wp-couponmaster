@@ -8,10 +8,10 @@ Voucher Captain verbucht jeden Wertfluss eines Gutscheins atomar: Zeile sperren 
 |---|---|---|
 | `scheduled` | ausgestellt, Zustellung geplant (Geschenk mit Datum) | → `active` bei Zustellung bzw. am Stichtag |
 | `active` | einlösbar | → `reserved` (externe Reservierung), → `redeemed` (Saldo 0 / Einmalgutschein eingelöst), → `expired`, → `void` |
-| `reserved` | gerade extern reserviert (Einlöse-API) | → `active` (freigegeben/abgelaufen), → `redeemed` (bestätigt) |
-| `redeemed` | vollständig eingelöst | → `active` bei Rückbuchung (Storno/Erstattung, Freigabe) |
-| `expired` | abgelaufen | nur durch Bearbeitung im Admin änderbar |
-| `void` | storniert (z. B. Kaufbestellung erstattet) | → `active` nur durch Admin („Reaktivieren“) |
+| `reserved` | gerade extern reserviert (Einlöse-API) | → `active` (freigegeben/abgelaufen; → `expired`, wenn der Gutschein inzwischen abgelaufen ist), → `redeemed` (bestätigt) |
+| `redeemed` | vollständig eingelöst | → `active` bei Rückbuchung (Storno/Erstattung `restored`, Freigabe `reservation_released`/`api_released`, Saldokorrektur, externe Erstattung `api_refunded`); → `expired` bei derselben Rückbuchung nach Ablauf der Gültigkeit (`Balances`, `RedemptionService`) |
+| `expired` | abgelaufen | → `active` durch Bearbeitung im Admin oder automatisch, wenn die Gültigkeit in die Zukunft verlängert wird (`TopUp::extend_validity()`, Journal `validity_extended`): Aufladung mit `vcap_topup_expires_at`, Rückbuchung auf eine abgelaufene Karte mit „Verlängerung bei Rückbuchung“ (`vcap_restore_extension_days`, `BookBack::check_restored_card()`) |
+| `void` | storniert (z. B. Kaufbestellung erstattet) oder ausgesetzt (Zahlung der Kaufbestellung zurückgebucht) | → `active` bzw. → `redeemed` (Wertgutschein ohne Saldo, Einmalgutschein schon eingelöst), Journal `reactivated`: durch Admin („Reaktivieren“) oder den Befehl `vcap_command_reactivate()` (`Issuer::reactivate()`); automatisch, wenn die Erstattung der Kaufbestellung zurückgenommen wird oder eine ausgesetzte Kaufbestellung wieder bezahlt ist (`Issuer::restore_status()`) |
 
 ## 2. Wertgutschein/Guthaben im Shop (pro Bestellung)
 
@@ -44,15 +44,16 @@ Dieses eigene Anhalten zur Prüfung (`Settlement::review_hold()`: Fehlbetrag, fe
 ```
  reserve(key) ──▶ reserved ──commit(key)──▶ committed
                      │
-                     ├──release(key)──▶ released
-                     └──TTL abgelaufen──▶ released (automatisch)
+                     ├──release(key)──▶ released          committed ──refund(key, refund_key)──▶ committed
+                     └──TTL abgelaufen──▶ released (automatisch)           (api_refunded, Teil- oder Vollerstattung)
 ```
 
 | Zustand (Tabelle `vcap_redemptions`) | Journal | Gutschein |
 |---|---|---|
 | `reserved` | `api_reserved` | Einmalgutschein `reserved`, Wertgutschein: Saldo − Betrag |
 | `committed` | `api_committed` | Einmalgutschein `redeemed`; Saldo bleibt abgebucht |
-| `released` | `api_released` | zurück auf `active` bzw. Saldo + Betrag |
+| `released` | `api_released` | zurück auf `active` (bzw. `expired`, wenn inzwischen abgelaufen) bzw. Saldo + Betrag |
+| `committed` (Erstattung) | `api_refunded` | bleibt `committed`, Erstattungen stehen in `meta._refunds`; Wertgutschein: Saldo + Betrag, `redeemed` → `active` (nach Ablauf `expired`); Einmalgutschein: erst bei vollständiger Erstattung zurück auf `active`/`expired` mit dem Anfangswert |
 
 Gleicher Schlüssel + gleiche Anfrage ⇒ gleiche Antwort; gleicher Schlüssel + andere Anfrage ⇒ `vcap_idempotency_conflict`. Einzelheiten: [API.md](API.md).
 
