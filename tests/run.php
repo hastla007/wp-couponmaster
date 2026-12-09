@@ -8387,12 +8387,20 @@ foreach ( array_keys( $decd_plurals ) as $decd_file ) {
 	}
 }
 check( 'DEC-D3-10: the count messages of import, campaigns, card import, voucher export and reconciliation use _n()', array() === $decd_missing, implode( ' | ', $decd_missing ) );
-$decd_pending = array();
-foreach ( (array) glob( dirname( __DIR__ ) . '/languages/pending/DEC-D3-*.json' ) as $decd_json ) {
-	$decd_pending += (array) json_decode( (string) file_get_contents( (string) $decd_json ), true );
+// The pending files are merged into the .po files and removed; check the translations there.
+$decd_keys = array( 'Voucher Captain: all rate limit counters have been reset.', '%1$d unused code of batch "%2$s" deleted.', 'No.', '%d character left', 'End of export: %d voucher' );
+$decd_untranslated = array();
+foreach ( array( 'de_DE', 'de_DE_formal', 'de_AT' ) as $decd_locale ) {
+	$decd_po = (string) file_get_contents( dirname( __DIR__ ) . '/languages/voucher-captain-' . $decd_locale . '.po' );
+	foreach ( $decd_keys as $decd_key ) {
+		$decd_quoted = 'msgid "' . addcslashes( $decd_key, '"\\' ) . '"';
+		$decd_at     = strpos( $decd_po, "\n" . $decd_quoted . "\n" );
+		if ( false === $decd_at || ! preg_match( '/\G\n(?:msgid_plural "[^\n]*"\n)?msgstr(?:\[0\])? "(?!")/', $decd_po, $decd_m, 0, $decd_at + 1 + strlen( $decd_quoted ) ) ) {
+			$decd_untranslated[] = $decd_locale . ': ' . $decd_key;
+		}
+	}
 }
-$decd_keys = array( 'Voucher Captain: all rate limit counters have been reset.', '%1$d unused code of batch "%2$s" deleted.|%1$d unused codes of batch "%2$s" deleted.', 'No.', '%d character left|%d characters left', 'End of export: %d voucher|End of export: %d vouchers' );
-check( 'DEC-D3-4…10: pending translations exist for the new strings (du, sie, at; two forms for plurals)', array() === array_diff( $decd_keys, array_keys( $decd_pending ) ) && array() === array_filter( $decd_pending, static fn( $t ) => ! is_array( $t ) || array( 'at', 'du', 'sie' ) !== array_values( array_intersect( array( 'at', 'du', 'sie' ), array_keys( $t ) ) ) ), wp_json_encode( array_diff( $decd_keys, array_keys( $decd_pending ) ) ) );
+check( 'DEC-D3-4…10: the new strings are translated in de_DE, de_DE_formal and de_AT', array() === $decd_untranslated, implode( ' | ', $decd_untranslated ) );
 
 echo "\n$passed passed, $failed failed. Output: $out\n";
 exit( $failed ? 1 : 0 );
